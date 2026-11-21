@@ -1,0 +1,149 @@
+// [NO AC]
+package com.example.mpa_android.data.ai
+
+import com.example.mpa_android.data.ai.AIChatMessage.Companion.assistant
+import com.example.mpa_android.data.ai.AIChatMessage.Companion.system
+import com.example.mpa_android.data.ai.AIChatMessage.Companion.user
+import kotlinx.coroutines.test.runTest
+import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.fail
+import org.junit.Before
+import org.junit.Test
+
+class AIChatClientTest {
+    private lateinit var server: MockWebServer
+    private val transport = AIChatTransport(OkHttpClient(), retryDelayMillis = 0)
+    private val openAIReply = """{"choices":[{"message":{"content":"ok"},"finish_reason":"stop"}]}"""
+
+    @Before
+    fun setUp() {
+        server = MockWebServer().apply { start() }
+    }
+
+    @After
+    fun tearDown() {
+        server.shutdown()
+    }
+
+    private fun gemini() = GeminiChatClient("AIzaTEST", "gemini-test", transport, server.url("/"))
+    private fun openAI() = OpenAIChatClient("sk-TEST", "gpt-test", transport, server.url("/"))
+
+    private fun respond(code: Int, body: String = "") =
+        server.enqueue(MockResponse().setResponseCode(code).setBody(body))
+
+    private suspend fun assertReason(expected: AIChatException.Reason, block: suspend () -> Unit) {
+        try {
+            block()
+            fail("Expected $expected")
+        } catch (e: AIChatException) {
+            assertEquals(expected, e.reason)
+        }
+    }
+
+    // ---- Gemini ----
+
+    @Test
+    fun geminiRequestAndReply() = runTest {
+        respond(200, """{"candidates":[{"content":{"parts":[{"text":"A"},{"text":"B"}]},"finishReason":"STOP"}]}""")
+        val reply = gemini().chat(listOf(system("sys"), user("hi"), assistant("hello"), user("again")))
+
+        assertEquals("AB", reply)
+        val request = server.takeRequest()
+        assertEquals("/v1beta/models/gemini-test:generateContent", request.path)
+        assertEquals("POST", request.method)
+        assertEquals("AIzaTEST", request.getHeader("x-goog-api-key"))
+        val body = JSONObject(request.body.readUtf8())
+        val instruction = body.getJSONObject("systemInstruction")
+        assertFalse(instruction.has("role"))
+        assertEquals("sys", instruction.getJSONArray("parts").getJSONObject(0).getString("text"))
+        val contents = body.getJSONArray("contents")
+        assertEquals(
+            listOf("user" to "hi", "model" to "hello", "user" to "again"),
+            (0 until contents.length()).map {
+                val content = contents.getJSONObject(it)
+                content.getString("role") to content.getJSONArray("parts").getJSONObject(0).getString("text")
+            },
+        )
+    }
+
+    @Test
+    fun geminiSafetyIsBlocked() = runTest {
+        respond(200, """{"candidates":[{"finishReason":"SAFETY"}]}""")
+        assertReason(AIChatException.Reason.BLOCKED) { gemini().chat(listOf(user("hi"))) }
+    }
+
+    @Test
+    fun geminiInvalidKeyOn400() = runTest {
+        respond(400, """{"error":{"status":"INVALID_ARGUMENT","details":[{"reason":"API_KEY_INVALID"}]}}""")
+        assertReason(AIChatException.Reason.INVALID_KEY) { gemini().chat(listOf(user("hi"))) }
+        assertEquals(1, server.requestCount)
+    }
+
+    // ---- OpenAI ----
+
+    @Test
+    fun openAIRequestAndReply() = runTest {
+        respond(200, openAIReply)
+        val reply = openAI().chat(listOf(system("sys"), user("hi")))
+
+        assertEquals("ok", reply)
+        val request = server.takeRequest()
+        assertEquals("/v1/chat/completions", request.path)
+        assertEquals("POST", request.method)
+        assertEquals("Bearer sk-TEST", request.getHeader("Authorization"))
+        val body = JSONObject(request.body.readUtf8())
+        assertEquals("gpt-test", body.getString("model"))
+        val messages = body.getJSONArray("messages")
+        assertEquals(
+            listOf("system" to "sys", "user" to "hi"),
+            (0 until messages.length()).map {
+                messages.getJSONObject(it).getString("role") to messages.getJSONObject(it).getString("content")
+            },
+        )
+    }
+
+    @Test
+    fun openAIInvalidKeyOn401() = runTest {
+        respond(401, """{"error":{"message":"Incorrect API key"}}""")
+        assertReason(AIChatException.Reason.INVALID_KEY) { openAI().chat(listOf(user("hi"))) }
+        assertEquals(1, server.requestCount)
+    }
+
+    // ---- Retry and errors ----
+
+    @Test
+    fun rateLimitRetriesOnceThenSucceeds() = runTest {
+        respond(429)
+        respond(200, openAIReply)
+
+        assertEquals("ok", openAI().chat(listOf(user("hi"))))
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun serverErrorFailsAfterOneRetry() = runTest {
+        respond(500)
+        respond(500)
+        assertReason(AIChatException.Reason.FAILED) { openAI().chat(listOf(user("hi"))) }
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun otherClientErrorFailsWithoutRetry() = runTest {
+        respond(404, """{"error":{"message":"Not found"}}""")
+        assertReason(AIChatException.Reason.FAILED) { openAI().chat(listOf(user("hi"))) }
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun networkErrorIsOffline() = runTest {
+        server.shutdown()
+        assertReason(AIChatException.Reason.OFFLINE) { openAI().chat(listOf(user("hi"))) }
+    }
+}

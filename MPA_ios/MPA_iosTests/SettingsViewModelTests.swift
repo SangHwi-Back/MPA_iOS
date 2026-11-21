@@ -23,13 +23,16 @@ final class SettingsViewModelTests: XCTestCase {
     private let geminiKey = "AIzaSyABCDEFG3f9"
     private let deviceDefault = AIConnectionState.notConnected(.unsupported)
     private var tester: FakeKeyTester!
+    private var store: InMemoryAIKeyStore!
     private var sut: SettingsViewModel!
 
     override func setUp() async throws {
         tester = FakeKeyTester()
+        store = InMemoryAIKeyStore()
         let deviceDefault = self.deviceDefault
         sut = SettingsViewModel(
             keyTester: tester,
+            keyStore: store,
             deviceState: { deviceDefault },
             biometricLockTitle: "Face ID로 잠금",
             now: { Date(timeIntervalSince1970: 1_000) }
@@ -145,5 +148,54 @@ final class SettingsViewModelTests: XCTestCase {
 
         XCTAssertNil(sut.consent)
         XCTAssertEqual(sut.aiConnection, deviceDefault)
+    }
+
+    // MARK: - Key storage
+
+    func testConnectSavesKeyToStore() async {
+        await connect()
+
+        XCTAssertEqual(store.stored?.key, geminiKey)
+        XCTAssertEqual(store.stored?.connection, sut.aiConnection.keyConnection)
+    }
+
+    func testFailedTestDoesNotSaveKey() async {
+        tester.result = .invalidKey
+        await connect()
+
+        XCTAssertNil(store.stored)
+    }
+
+    func testDisconnectDeletesStoredKey() async {
+        await connect()
+        sut.disconnect()
+
+        XCTAssertNil(store.stored)
+    }
+
+    func testInitRestoresStoredConnection() {
+        let connection = AIKeyConnection(
+            provider: .openAI,
+            maskedKey: "sk-a••••••xyz",
+            lastTestedAt: Date(timeIntervalSince1970: 500),
+            consentGrantedAt: Date(timeIntervalSince1970: 400)
+        )
+        let restored = SettingsViewModel(
+            keyTester: tester,
+            keyStore: InMemoryAIKeyStore(stored: StoredAIKey(key: "sk-abcdefxyz", connection: connection)),
+            deviceState: { .notConnected(.unsupported) },
+            biometricLockTitle: "Face ID로 잠금",
+            now: { Date(timeIntervalSince1970: 1_000) }
+        )
+
+        XCTAssertEqual(restored.aiConnection, .connected(connection))
+        XCTAssertEqual(restored.consent, AIConsentRecord(provider: .openAI, grantedAt: Date(timeIntervalSince1970: 400)))
+    }
+
+    func testRetestSuccessSavesNewTestedDate() async {
+        await connect()
+        await sut.retestConnection()
+
+        XCTAssertEqual(store.stored?.connection.lastTestedAt, Date(timeIntervalSince1970: 1_000))
     }
 }

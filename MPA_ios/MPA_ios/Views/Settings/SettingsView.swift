@@ -373,6 +373,8 @@ extension SettingsViewModel {
         key: String = ""
     ) -> SettingsViewModel {
         let viewModel = SettingsViewModel(
+            keyTester: StubAIKeyTester(),
+            keyStore: InMemoryAIKeyStore(),
             deviceState: { state },
             biometricLockTitle: "Face ID로 잠금"
         )

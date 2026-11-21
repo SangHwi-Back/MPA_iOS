@@ -3,6 +3,8 @@ package com.example.mpa_android.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.mpa_android.data.ai.AIKeyStore
+import com.example.mpa_android.data.ai.StoredAIKey
 import com.example.mpa_android.model.AIConnectionState
 import com.example.mpa_android.model.AIConsentRecord
 import com.example.mpa_android.model.AIDeviceStateProvider
@@ -63,15 +65,24 @@ data class SettingsUiState(
 class SettingsViewModel @Inject constructor(
     private val keyTester: AIKeyTester,
     private val deviceState: AIDeviceStateProvider,
+    private val keyStore: AIKeyStore,
 ) : ViewModel() {
 
     internal var now: () -> Long = System::currentTimeMillis
 
-    private val _uiState = MutableStateFlow(SettingsUiState(aiConnection = deviceState.current()))
+    private val restored: StoredAIKey? = keyStore.load()
+
+    private val _uiState = MutableStateFlow(
+        restored?.let {
+            SettingsUiState(
+                aiConnection = AIConnectionState.Connected(it.connection),
+                consent = AIConsentRecord(it.connection.provider, it.connection.consentGrantedAtMillis),
+            )
+        } ?: SettingsUiState(aiConnection = deviceState.current()),
+    )
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
-    // Held in memory only until Keystore storage is added.
-    private var connectedKey: String? = null
+    private var connectedKey: String? = restored?.key
 
     fun selectProvider(provider: AIProvider) {
         if (_uiState.value.selectedProvider == provider) return
@@ -131,12 +142,11 @@ class SettingsViewModel @Inject constructor(
         _uiState.update { it.copy(isRetesting = true, testFailure = null) }
         viewModelScope.launch {
             val failure = keyTester.test(key, connection.provider)
+            val tested = connection.copy(lastTestedAtMillis = now())
+            if (failure == null) saveKey(StoredAIKey(key, tested))
             _uiState.update {
                 when (failure) {
-                    null -> it.copy(
-                        isRetesting = false,
-                        aiConnection = AIConnectionState.Connected(connection.copy(lastTestedAtMillis = now())),
-                    )
+                    null -> it.copy(isRetesting = false, aiConnection = AIConnectionState.Connected(tested))
                     AIKeyTestFailure.OFFLINE -> it.copy(isRetesting = false, testFailure = failure)
                     AIKeyTestFailure.INVALID_KEY, AIKeyTestFailure.QUOTA_EXCEEDED -> it.copy(
                         isRetesting = false,
@@ -156,6 +166,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun disconnect() {
+        keyStore.delete()
         connectedKey = null
         _uiState.update {
             it.copy(
@@ -186,17 +197,26 @@ class SettingsViewModel @Inject constructor(
                 _uiState.update { it.copy(isTesting = false, testFailure = failure) }
                 return@launch
             }
+            val connection = AIKeyConnection(provider, maskedKey(key), now(), grantedAt)
+            saveKey(StoredAIKey(key, connection))
             connectedKey = key
             _uiState.update {
                 it.copy(
                     isTesting = false,
-                    aiConnection = AIConnectionState.Connected(
-                        AIKeyConnection(provider, maskedKey(key), now(), grantedAt),
-                    ),
+                    aiConnection = AIConnectionState.Connected(connection),
                     apiKeyInput = "",
                     isEditingKey = false,
                 )
             }
+        }
+    }
+
+    /** A failed save still connects for this launch. */
+    private fun saveKey(stored: StoredAIKey) {
+        try {
+            keyStore.save(stored)
+        } catch (e: Exception) {
+            // Never log the key.
         }
     }
 

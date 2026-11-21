@@ -60,20 +60,31 @@ final class SettingsViewModel {
     private let keyTester: any AIKeyTesting
     private let deviceState: () -> AIConnectionState
     private let now: () -> Date
-    /// Held in memory only until Keychain storage is added.
+    private let keyStore: any AIKeyStore
     private var connectedKey: String?
 
     init(
-        keyTester: any AIKeyTesting = StubAIKeyTester(),
+        keyTester: any AIKeyTesting = HTTPAIKeyTester(),
+        keyStore: any AIKeyStore = KeychainAIKeyStore(),
         deviceState: @escaping () -> AIConnectionState = SettingsViewModel.currentDeviceState,
         biometricLockTitle: String = SettingsViewModel.currentBiometricLockTitle(),
         now: @escaping () -> Date = Date.init
     ) {
         self.keyTester = keyTester
+        self.keyStore = keyStore
         self.deviceState = deviceState
         self.biometricLockTitle = biometricLockTitle
         self.now = now
-        self.aiConnection = deviceState()
+        if let stored = keyStore.load() {
+            self.connectedKey = stored.key
+            self.consent = AIConsentRecord(
+                provider: stored.connection.provider,
+                grantedAt: stored.connection.consentGrantedAt
+            )
+            self.aiConnection = .connected(stored.connection)
+        } else {
+            self.aiConnection = deviceState()
+        }
     }
 
     // MARK: - Key input
@@ -144,6 +155,7 @@ final class SettingsViewModel {
             var updated = connection
             updated.lastTestedAt = now()
             aiConnection = .connected(updated)
+            try? keyStore.save(StoredAIKey(key: key, connection: updated))
         case .offline:
             testFailure = .offline
         case .invalidKey, .quotaExceeded:
@@ -152,6 +164,7 @@ final class SettingsViewModel {
     }
 
     func disconnect() {
+        keyStore.delete()
         connectedKey = nil
         consent = nil
         apiKeyInput = ""
@@ -174,13 +187,16 @@ final class SettingsViewModel {
             testFailure = failure
             return
         }
-        connectedKey = key
-        aiConnection = .connected(AIKeyConnection(
+        let connection = AIKeyConnection(
             provider: provider,
             maskedKey: Self.maskedKey(key),
             lastTestedAt: now(),
             consentGrantedAt: grantedAt
-        ))
+        )
+        // A failed save still connects for this launch.
+        try? keyStore.save(StoredAIKey(key: key, connection: connection))
+        connectedKey = key
+        aiConnection = .connected(connection)
         apiKeyInput = ""
         isEditingKey = false
     }

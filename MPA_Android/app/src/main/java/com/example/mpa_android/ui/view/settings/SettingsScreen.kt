@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.mpa_android.data.ai.InMemoryAIKeyStore
 import com.example.mpa_android.R
 import com.example.mpa_android.TopAppBarModel
 import com.example.mpa_android.model.AIConnectionState
@@ -274,7 +275,7 @@ private fun BiometricSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit
 // ─── Preview ───
 
 internal fun previewSettingsViewModel(state: AIConnectionState) =
-    SettingsViewModel({ _, _ -> null }, { state })
+    SettingsViewModel({ _, _ -> null }, { state }, InMemoryAIKeyStore())
 
 internal val PreviewNotConnected =
     AIConnectionState.NotConnected(AIUnavailableReason.UNSUPPORTED)

@@ -2,6 +2,10 @@
 
 package com.example.mpa_android.viewmodel
 
+import com.example.mpa_android.data.ai.InMemoryAIKeyStore
+import com.example.mpa_android.data.ai.StoredAIKey
+import com.example.mpa_android.model.AIConsentRecord
+import com.example.mpa_android.model.AIKeyConnection
 import com.example.mpa_android.model.AIConnectionState
 import com.example.mpa_android.model.AIKeyTestFailure
 import com.example.mpa_android.model.AIProvider
@@ -29,6 +33,7 @@ class SettingsViewModelTest {
     private val deviceDefault = AIConnectionState.NotConnected(AIUnavailableReason.UNSUPPORTED)
     private val dispatcher = StandardTestDispatcher()
     private var testResult: AIKeyTestFailure? = null
+    private val store = InMemoryAIKeyStore()
     private lateinit var viewModel: SettingsViewModel
 
     private val state get() = viewModel.uiState.value
@@ -36,7 +41,7 @@ class SettingsViewModelTest {
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
-        viewModel = SettingsViewModel({ _, _ -> testResult }, { deviceDefault })
+        viewModel = SettingsViewModel({ _, _ -> testResult }, { deviceDefault }, store)
     }
 
     @After
@@ -164,5 +169,54 @@ class SettingsViewModelTest {
 
         assertNull(state.consent)
         assertEquals(deviceDefault, state.aiConnection)
+    }
+
+    // ---- Key storage ----
+
+    @Test
+    fun connectSavesKeyToStore() = runTest(dispatcher) {
+        connect()
+
+        assertEquals(geminiKey, store.stored?.key)
+        assertEquals(state.aiConnection.keyConnection, store.stored?.connection)
+    }
+
+    @Test
+    fun failedTestDoesNotSaveKey() = runTest(dispatcher) {
+        testResult = AIKeyTestFailure.INVALID_KEY
+        connect()
+
+        assertNull(store.stored)
+    }
+
+    @Test
+    fun disconnectDeletesStoredKey() = runTest(dispatcher) {
+        connect()
+        viewModel.disconnect()
+
+        assertNull(store.stored)
+    }
+
+    @Test
+    fun initRestoresStoredConnection() {
+        val connection = AIKeyConnection(AIProvider.OPENAI, "sk-a••••••xyz", 500, 400)
+        val restored = SettingsViewModel(
+            { _, _ -> null },
+            { deviceDefault },
+            InMemoryAIKeyStore(StoredAIKey("sk-abcdefxyz", connection)),
+        )
+
+        assertEquals(AIConnectionState.Connected(connection), restored.uiState.value.aiConnection)
+        assertEquals(AIConsentRecord(AIProvider.OPENAI, 400), restored.uiState.value.consent)
+    }
+
+    @Test
+    fun retestSuccessSavesNewTestedDate() = runTest(dispatcher) {
+        connect()
+        viewModel.now = { 2_000 }
+        viewModel.retestConnection()
+        advanceUntilIdle()
+
+        assertEquals(2_000L, store.stored?.connection?.lastTestedAtMillis)
     }
 }

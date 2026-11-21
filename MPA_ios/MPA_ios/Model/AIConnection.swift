@@ -7,7 +7,7 @@
 
 import Foundation
 
-enum AIProvider: String, CaseIterable, Identifiable {
+enum AIProvider: String, CaseIterable, Identifiable, Codable {
     case gemini
     case openAI
 
@@ -60,7 +60,7 @@ enum AIUnavailableReason: Equatable {
     }
 }
 
-struct AIKeyConnection: Equatable {
+struct AIKeyConnection: Equatable, Codable {
     var provider: AIProvider
     var maskedKey: String
     var lastTestedAt: Date
