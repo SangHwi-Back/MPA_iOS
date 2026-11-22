@@ -44,6 +44,25 @@ struct StubJournalCommentGenerator: JournalCommentGenerating {
     }
 }
 
+/// Extracts keywords from an entry when it is first saved, or when the user reloads them.
+protocol JournalKeywordGenerating: Sendable {
+    /// Most important first.
+    func keywords(title: String, body: String) async throws -> [JournalKeyword]
+}
+
+/// Returns fixed keywords after a short delay. Replace with the on-device model.
+struct StubJournalKeywordGenerator: JournalKeywordGenerating {
+    var delay: Duration = .seconds(1.2)
+
+    func keywords(title: String, body: String) async throws -> [JournalKeyword] {
+        try await Task.sleep(for: delay)
+        return [
+            JournalKeyword(name: "경청", source: .ai, influence: 0.92),
+            JournalKeyword(name: "솔직함", source: .ai, influence: 0.61),
+        ]
+    }
+}
+
 /// Local check that swaps the AI comment for the help resource card.
 enum JournalSensitiveContent {
     static let phrases = ["죽고 싶", "죽고싶", "자살", "자해", "사라지고 싶", "살기 싫", "살고 싶지 않"]

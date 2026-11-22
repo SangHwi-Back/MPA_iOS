@@ -78,7 +78,11 @@ final class JournalDetailViewModelTests: XCTestCase {
 
     func testKeywordRowFollowsAnalysisState() {
         XCTAssertEqual(makeSUT(journal(analysisState: .analyzing)).keywordRow, .skeleton)
-        XCTAssertEqual(makeSUT(journal(analysisState: .notAnalyzed)).keywordRow, .hidden)
+        XCTAssertEqual(makeSUT(journal(analysisState: .notAnalyzed)).keywordRow, .empty)
+        XCTAssertEqual(makeSUT(journal(analysisState: .failed)).keywordRow, .failed)
+        XCTAssertEqual(makeSUT(journal(analysisState: .analyzed(at: .now))).keywordRow, .empty)
+        XCTAssertFalse(JournalDetailViewModel.KeywordRow.skeleton.showsReload)
+        XCTAssertTrue(JournalDetailViewModel.KeywordRow.failed.showsReload)
 
         let unavailable = makeSUT(journal(keywords: [keyword("경청")], analysisState: .unavailable))
         XCTAssertEqual(unavailable.keywordRow, .hidden)

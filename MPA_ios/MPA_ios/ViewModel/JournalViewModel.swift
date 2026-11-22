@@ -1,4 +1,6 @@
 //
+//  [NO AC]
+//
 //  JournalViewModel.swift
 //  MPA_ios
 //
@@ -64,9 +66,14 @@ final class JournalViewModel {
 
     /// Only the domain protocol: this view model does not know the data is in SwiftData.
     @ObservationIgnored private let repository: any JournalRepository
+    @ObservationIgnored private let keywordGenerator: any JournalKeywordGenerating
 
-    init(repository: any JournalRepository) {
+    init(
+        repository: any JournalRepository,
+        keywordGenerator: any JournalKeywordGenerating = StubJournalKeywordGenerator()
+    ) {
         self.repository = repository
+        self.keywordGenerator = keywordGenerator
     }
 
     // MARK: - List grouping
@@ -263,6 +270,31 @@ final class JournalViewModel {
     /// Stores a new journal, or saves the changes made to one that is already stored.
     func save(_ journal: Journal) {
         try? repository.save(journal)
+    }
+
+    /// First save of a new entry: stores it, then extracts keywords without asking.
+    /// The entry stays saved when extraction fails; detail offers a reload.
+    func saveNew(_ journal: Journal) {
+        save(journal)
+        Task { await reloadKeywords(for: journal) }
+    }
+
+    /// Replaces every keyword with a fresh extraction from the saved title and body.
+    func reloadKeywords(for journal: Journal) async {
+        guard journal.analysisState != .analyzing else { return }
+        journal.analysisState = .analyzing
+        save(journal)
+        do {
+            journal.replaceKeywords(try await keywords(title: journal.title, body: journal.body))
+        } catch {
+            journal.analysisState = .failed
+        }
+        save(journal)
+    }
+
+    /// Extraction without storing, for the editor's reload of text that is not saved yet.
+    func keywords(title: String, body: String) async throws -> [JournalKeyword] {
+        try await keywordGenerator.keywords(title: title, body: body)
     }
 
     /// Creates a new journal entry and stores it. Returns `nil` if saving failed.

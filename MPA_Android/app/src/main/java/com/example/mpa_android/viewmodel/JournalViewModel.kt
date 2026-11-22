@@ -7,9 +7,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.identity.util.UUID
 import com.example.mpa_android.data.InMemoryJournalPreferences
+import com.example.mpa_android.data.JournalKeywordUpdater
 import com.example.mpa_android.data.JournalPreferences
 import com.example.mpa_android.data.JournalRepository
 import com.example.mpa_android.model.Journal
+import com.example.mpa_android.model.JournalKeyword
+import com.example.mpa_android.model.StubJournalKeywordGenerator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import javax.inject.Inject
@@ -33,6 +36,7 @@ private const val MAX_RECENT_SEARCHES = 5
 class JournalViewModel @Inject constructor(
     private val repository: JournalRepository,
     private val preferences: JournalPreferences = InMemoryJournalPreferences(),
+    private val keywordUpdater: JournalKeywordUpdater = JournalKeywordUpdater(repository, StubJournalKeywordGenerator()),
 ) : ViewModel() {
 
     val journals: StateFlow<List<Journal>> = repository.journals.stateIn(
@@ -74,6 +78,14 @@ class JournalViewModel @Inject constructor(
     fun save(journal: Journal) {
         viewModelScope.launch { repository.save(journal) }
     }
+
+    /** First save of a new entry: stores it, then extracts keywords without asking. */
+    fun saveNew(journal: Journal) {
+        keywordUpdater.reload(journal)
+    }
+
+    /** Extraction without storing, for the editor's reload of text that is not saved yet. */
+    suspend fun keywords(title: String, body: String): List<JournalKeyword> = keywordUpdater.keywords(title, body)
 
     /** Creates a journal for [day], or updates the title and body of the one already written that day. */
     fun addJournal(

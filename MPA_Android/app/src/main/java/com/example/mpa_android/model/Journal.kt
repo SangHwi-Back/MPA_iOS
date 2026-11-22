@@ -74,29 +74,18 @@ data class Journal(
 
     // ---- Mutations (return a new copy) ----
 
-    /** Apply an edit to the text. Invalidates AI output so it is regenerated. */
+    /** Apply an edit to the text. Clears the AI comment; keywords stay until the user reloads them. */
     fun edited(title: String = this.title, body: String = this.body, at: Instant = Clock.System.now()): Journal =
         copy(
             title = title,
             body = body,
             editedAt = at,
             aiComment = null,
-            analysisState = AnalysisState.NotAnalyzed,
         )
 
-    /**
-     * Replace AI keywords after (re)analysis while keeping the user's choices:
-     * user-added keywords stay, and keywords the user excluded stay excluded.
-     */
-    fun withAnalysis(extracted: List<JournalKeyword>, at: Instant = Clock.System.now()): Journal {
-        val excludedNames = keywords.filter { it.isExcluded }.map { it.name }.toSet()
-        val userAdded = keywords.filter { it.source == KeywordSource.USER }
-        val userNames = userAdded.map { it.name }.toSet()
-        val ai = extracted
-            .filterNot { it.name in userNames }
-            .map { it.copy(isExcluded = it.name in excludedNames) }
-        return copy(keywords = userAdded + ai, analysisState = AnalysisState.Analyzed(at))
-    }
+    /** Replaces every keyword, including user-added and excluded ones, with a fresh extraction. */
+    fun withKeywords(extracted: List<JournalKeyword>, at: Instant = Clock.System.now()): Journal =
+        copy(keywords = extracted, analysisState = AnalysisState.Analyzed(at))
 
     /** "✕" on a keyword chip in the editor. */
     fun withoutKeyword(name: String): Journal {
@@ -176,14 +165,14 @@ data class JournalKeyword(
      * to pick the "top 3 entries" in the principle bubble menu.
      */
     val influence: Double,
-    /** AI keyword the user removed with "✕". Kept so re-analysis does not bring it back. */
+    /** AI keyword the user removed with "✕". Reloading keywords clears it. */
     val isExcluded: Boolean = false,
 )
 
 enum class KeywordSource { AI, USER }
 
 sealed interface AnalysisState {
-    /** Not analyzed yet (new or edited). Keyword section hidden. */
+    /** Not analyzed yet. Detail shows only the reload button. */
     data object NotAnalyzed : AnalysisState
     /** "키워드를 찾는 중…" with skeleton chips. */
     data object Analyzing : AnalysisState

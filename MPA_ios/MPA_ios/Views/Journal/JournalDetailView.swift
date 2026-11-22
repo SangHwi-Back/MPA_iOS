@@ -200,9 +200,49 @@ struct JournalDetailView: View {
 
     @ViewBuilder
     private var keywordRow: some View {
+        if model.keywordRow != .hidden {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    keywordRowContent
+                    Spacer(minLength: 0)
+                    if model.keywordRow.showsReload {
+                        reloadKeywordsButton
+                    }
+                }
+                Text("키워드는 일기 저장 시 자동으로 생성됩니다")
+                    .font(.footnote)
+                    .foregroundStyle(Color.TEXT_TERTIARY)
+                    .accessibilityIdentifier(AccessibilityID.Detail.keywordsNotice)
+            }
+            .padding(.bottom, 24)
+        }
+    }
+
+    private var reloadKeywordsButton: some View {
+        Button {
+            Task { await journalViewModel.reloadKeywords(for: journal) }
+        } label: {
+            Image(systemName: "arrow.clockwise")
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(Color.AI_ACCENT)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("키워드 다시 불러오기")
+        .accessibilityIdentifier(AccessibilityID.Detail.keywordsReload)
+    }
+
+    @ViewBuilder
+    private var keywordRowContent: some View {
         switch model.keywordRow {
-        case .hidden:
+        case .hidden, .empty:
             EmptyView()
+        case .failed:
+            Text("키워드를 만들지 못했어요")
+                .font(.system(size: 15))
+                .foregroundStyle(Color.TEXT_SECONDARY)
+                .accessibilityIdentifier(AccessibilityID.Detail.keywordsFailed)
         case .skeleton:
             HStack(spacing: 8) {
                 ForEach([64, 84], id: \.self) { width in
@@ -211,7 +251,6 @@ struct JournalDetailView: View {
                         .frame(width: CGFloat(width), height: JournalDetailLayout.chipHeight)
                 }
             }
-            .padding(.bottom, 24)
             .accessibilityElement()
             .accessibilityLabel("키워드를 찾는 중")
             .accessibilityIdentifier(AccessibilityID.Detail.keywordsLoading)
@@ -233,7 +272,6 @@ struct JournalDetailView: View {
             .scrollClipDisabled()
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(AccessibilityID.Detail.keywords)
-            .padding(.bottom, 24)
         }
     }
 

@@ -21,6 +21,11 @@ struct JournalEditorView: View {
     @State private var showDatePicker = false
     @State private var journal: Journal
     @State private var mode: JournalEditorViewMode = .write
+    /// Keywords reloaded from the text being edited. Applied on save, dropped on leaving without saving.
+    @State private var draftKeywords: [JournalKeyword]?
+    @State private var isReloadingKeywords = false
+    @State private var keywordReloadFailed = false
+    @State private var isDiscardAlertPresented = false
     
     @Environment(JournalViewModel.self) private var journalViewModel
     
@@ -36,6 +41,29 @@ struct JournalEditorView: View {
     private var isEmpty: Bool {
         title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         && bodyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// A new entry with something written, or an edit that differs from what is stored.
+    private var hasUnsavedChanges: Bool {
+        switch mode {
+        case .write:
+            return !isEmpty
+        case .edit:
+            return title != journal.title
+                || bodyText != journal.body
+                || day != journal.day
+                || prompt != journal.prompt
+                || draftKeywords != nil
+        }
+    }
+
+    /// Keywords are shown only while editing a saved entry, never while writing a new one.
+    private var showsKeywords: Bool {
+        mode == .edit && journal.analysisState != .unavailable
+    }
+
+    private var editorKeywords: [JournalKeyword] {
+        draftKeywords ?? journal.visibleKeywords
     }
     
     var body: some View {
@@ -53,8 +81,8 @@ struct JournalEditorView: View {
                     titleField
                     bodyField
                     
-                    if !journal.visibleKeywords.isEmpty {
-                        keywordsSection(journal.visibleKeywords)
+                    if showsKeywords {
+                        keywordsSection(editorKeywords)
                     }
                 }
                 .padding(.horizontal, 16)
@@ -80,6 +108,16 @@ struct JournalEditorView: View {
         .sheet(isPresented: $showDatePicker) {
             datePickerSheet
         }
+        .interactiveDismissDisabled(hasUnsavedChanges)
+        .navigationBarBackButtonHidden(hasUnsavedChanges)
+        .alert("저장하지 않고 나갈까요?", isPresented: $isDiscardAlertPresented) {
+            Button("나가기", role: .destructive, action: onClose)
+                .accessibilityIdentifier(AccessibilityID.Editor.discardAlertLeave)
+            Button("계속 쓰기", role: .cancel) {}
+                .accessibilityIdentifier(AccessibilityID.Editor.discardAlertKeepWriting)
+        } message: {
+            Text("작성한 내용은 저장되지 않아요.")
+        }
     }
     
     // MARK: - Top bar
@@ -95,7 +133,13 @@ struct JournalEditorView: View {
     }
 
     private var closeButton: some View {
-        Button(action: onClose) {
+        Button {
+            if hasUnsavedChanges {
+                isDiscardAlertPresented = true
+            } else {
+                onClose()
+            }
+        } label: {
             Image(systemName: "xmark")
                 .font(.system(size: 18, weight: .medium))
                 .foregroundStyle(Color.TEXT_PRIMARY)
@@ -128,10 +172,28 @@ struct JournalEditorView: View {
         journal.title = title
         journal.body = bodyText
         journal.prompt = prompt
-        if mode == .edit {
+        switch mode {
+        case .write:
+            journalViewModel.saveNew(journal)
+        case .edit:
             journal.editedAt = .now
+            if let draftKeywords {
+                journal.replaceKeywords(draftKeywords)
+            }
+            journalViewModel.save(journal)
         }
-        journalViewModel.save(journal)
+    }
+
+    /// Extracts keywords from the text as it is now. Stored only when the entry is saved.
+    private func reloadKeywords() async {
+        isReloadingKeywords = true
+        keywordReloadFailed = false
+        do {
+            draftKeywords = try await journalViewModel.keywords(title: title, body: bodyText)
+        } catch {
+            keywordReloadFailed = true
+        }
+        isReloadingKeywords = false
     }
     
     // MARK: - Date field
@@ -219,7 +281,7 @@ struct JournalEditorView: View {
         }
     }
     
-    // MARK: - Keywords (shown only once the entry has been analyzed)
+    // MARK: - Keywords (edit mode only)
     
     private func keywordsSection(_ keywords: [JournalKeyword]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -230,6 +292,14 @@ struct JournalEditorView: View {
                 Text("이 일기에서 발견한 키워드")
                     .font(.caption.weight(.medium))
                     .foregroundStyle(Color.AI_ACCENT)
+                Spacer()
+                reloadKeywordsButton
+            }
+            if keywordReloadFailed {
+                Text("키워드를 만들지 못했어요")
+                    .font(.caption)
+                    .foregroundStyle(Color.TEXT_SECONDARY)
+                    .accessibilityIdentifier(AccessibilityID.Editor.keywordsFailed)
             }
             HStack(spacing: 8) {
                 ForEach(Array(keywords.enumerated()), id: \.element.name) { offset, keyword in
@@ -245,6 +315,28 @@ struct JournalEditorView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityID.Editor.keywords)
+    }
+    
+    private var reloadKeywordsButton: some View {
+        Button {
+            Task { await reloadKeywords() }
+        } label: {
+            Group {
+                if isReloadingKeywords {
+                    ProgressView()
+                } else {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(Color.AI_ACCENT)
+                }
+            }
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(isReloadingKeywords || isEmpty)
+        .accessibilityLabel("키워드 다시 불러오기")
+        .accessibilityIdentifier(AccessibilityID.Editor.keywordsReload)
     }
     
     // MARK: - Bottom toolbar

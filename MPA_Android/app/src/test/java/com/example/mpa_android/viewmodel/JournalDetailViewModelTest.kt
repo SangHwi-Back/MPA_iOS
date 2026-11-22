@@ -5,6 +5,7 @@ package com.example.mpa_android.viewmodel
 
 import androidx.lifecycle.SavedStateHandle
 import com.android.identity.util.UUID
+import com.example.mpa_android.data.JournalKeywordUpdater
 import com.example.mpa_android.data.JournalRepository
 import com.example.mpa_android.model.AIEngine
 import com.example.mpa_android.model.AIFeedback
@@ -22,6 +23,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -108,6 +110,7 @@ class JournalDetailViewModelTest {
         viewModel = JournalDetailViewModel(
             repository,
             generator,
+            JournalKeywordUpdater(repository, { _, _ -> emptyList() }, TestScope(dispatcher)),
             SavedStateHandle(mapOf(JournalDetailViewModel.ARG_JOURNAL_ID to entry.id.toString())),
         )
     }
@@ -137,7 +140,11 @@ class JournalDetailViewModelTest {
     @Test
     fun keywordRowFollowsAnalysisState() {
         assertEquals(JournalKeywordRow.Skeleton, JournalDetailViewModel.keywordRow(journal(analysisState = AnalysisState.Analyzing)))
-        assertEquals(JournalKeywordRow.Hidden, JournalDetailViewModel.keywordRow(journal(analysisState = AnalysisState.NotAnalyzed)))
+        assertEquals(JournalKeywordRow.Empty, JournalDetailViewModel.keywordRow(journal(analysisState = AnalysisState.NotAnalyzed)))
+        assertEquals(JournalKeywordRow.Failed, JournalDetailViewModel.keywordRow(journal(analysisState = AnalysisState.Failed)))
+        assertEquals(JournalKeywordRow.Empty, JournalDetailViewModel.keywordRow(journal(analysisState = AnalysisState.Analyzed(CREATED))))
+        assertFalse(JournalKeywordRow.Skeleton.showsReload)
+        assertTrue(JournalKeywordRow.Failed.showsReload)
     }
 
     @Test

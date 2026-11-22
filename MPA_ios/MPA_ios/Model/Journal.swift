@@ -1,4 +1,6 @@
 //
+//  [NO AC]
+//
 //  Journal.swift
 //  MPA_ios
 //
@@ -119,30 +121,17 @@ extension Journal {
 // MARK: - Mutations
 
 extension Journal {
-    /// Apply an edit to the text. Invalidates AI output so it is regenerated.
+    /// Apply an edit to the text. Clears the AI comment; keywords stay until the user reloads them.
     func edit(title: String? = nil, body: String? = nil, at date: Date = .now) {
         if let title { self.title = title }
         if let body { self.body = body }
         editedAt = date
         aiComment = nil
-        analysisState = .notAnalyzed
     }
     
-    /// Replace AI keywords after (re)analysis while keeping the user's choices:
-    /// user-added keywords stay, and keywords the user excluded stay excluded.
-    func applyAnalysis(_ extracted: [JournalKeyword], at date: Date = .now) {
-        let excludedNames = Set(keywords.filter(\.isExcluded).map(\.name))
-        let userAdded = keywords.filter { $0.source == .user }
-        let userNames = Set(userAdded.map(\.name))
-        
-        let ai = extracted
-            .filter { !userNames.contains($0.name) }
-            .map { keyword -> JournalKeyword in
-                var k = keyword
-                k.isExcluded = excludedNames.contains(k.name)
-                return k
-            }
-        keywords = userAdded + ai
+    /// Replaces every keyword, including user-added and excluded ones, with a fresh extraction.
+    func replaceKeywords(_ extracted: [JournalKeyword], at date: Date = .now) {
+        keywords = extracted
         analysisState = .analyzed(at: date)
     }
     
@@ -193,7 +182,7 @@ struct JournalKeyword: Codable, Hashable {
     /// 0…1. How strongly this entry expresses the keyword. Used to order chips and
     /// to pick the "top 3 entries" in the principle bubble menu.
     var influence: Double
-    /// AI keyword the user removed with "✕". Kept so re-analysis does not bring it back.
+    /// AI keyword the user removed with "✕". Reloading keywords clears it.
     var isExcluded: Bool = false
 }
 
@@ -205,7 +194,7 @@ enum KeywordSource: String, Codable, Hashable {
 // MARK: - Analysis state
 
 enum AnalysisState: Codable, Hashable {
-    /// Not analyzed yet (new or edited). Keyword section hidden.
+    /// Not analyzed yet. Detail shows only the reload button.
     case notAnalyzed
     /// "키워드를 찾는 중…" with skeleton chips.
     case analyzing

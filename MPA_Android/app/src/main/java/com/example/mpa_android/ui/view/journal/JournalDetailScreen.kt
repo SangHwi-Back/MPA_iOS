@@ -45,6 +45,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Button
@@ -147,6 +148,7 @@ private data class JournalDetailActions(
     val onRegenerateComment: () -> Unit = {},
     val onFeedback: (AIFeedback) -> Unit = {},
     val onPresentKeyword: (String?) -> Unit = {},
+    val onReloadKeywords: () -> Unit = {},
     val onOpenEntry: (Journal) -> Unit = {},
     val onOpenPrinciple: (String) -> Unit = {},
     val onOpenPhoto: (Journal, Int) -> Unit = { _, _ -> },
@@ -185,6 +187,7 @@ fun JournalDetailScreen(
             onRegenerateComment = viewModel::regenerateComment,
             onFeedback = viewModel::toggleFeedback,
             onPresentKeyword = viewModel::presentKeyword,
+            onReloadKeywords = viewModel::reloadKeywords,
             onOpenEntry = onOpenEntry,
             onOpenPrinciple = onOpenPrinciple,
             onOpenPhoto = onOpenPhoto,
@@ -249,7 +252,11 @@ private fun JournalDetailContent(
                     .padding(top = 8.dp, bottom = 48.dp),
             ) {
                 if (state.isAIAvailable) {
-                    JournalDetailKeywordRow(state, onClick = { actions.onPresentKeyword(it) })
+                    JournalDetailKeywordRow(
+                        state,
+                        onClick = { actions.onPresentKeyword(it) },
+                        onReload = actions.onReloadKeywords,
+                    )
                 }
 
                 Text(
@@ -416,13 +423,51 @@ private fun principleStageColor(stage: Int): Color = listOf(
 )[stage.coerceIn(0, PRINCIPLE_STAGE_COUNT - 1)].color()
 
 @Composable
-private fun JournalDetailKeywordRow(state: JournalDetailUiState, onClick: (String) -> Unit) {
-    when (val row = state.keywordRow) {
-        JournalKeywordRow.Hidden -> Unit
+private fun JournalDetailKeywordRow(state: JournalDetailUiState, onClick: (String) -> Unit, onReload: () -> Unit) {
+    val row = state.keywordRow
+    if (row == JournalKeywordRow.Hidden) return
+    Column(modifier = Modifier.padding(bottom = 24.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                JournalDetailKeywordRowContent(row, state.keywordStages, onClick)
+            }
+            if (row.showsReload) {
+                IconButton(onClick = onReload, modifier = Modifier.testTag(TestTags.Detail.KEYWORDS_RELOAD)) {
+                    Icon(
+                        imageVector = ImageVector.vectorResource(R.drawable.ic_refresh),
+                        contentDescription = "키워드 다시 불러오기",
+                        tint = MPAColor.AI_ACCENT.color(),
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
+        Text(
+            text = "키워드는 일기 저장 시 자동으로 생성됩니다",
+            style = MaterialTheme.typography.bodySmall,
+            color = MPAColor.TEXT_TERTIARY.color(),
+            modifier = Modifier.testTag(TestTags.Detail.KEYWORDS_NOTICE).padding(top = 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun JournalDetailKeywordRowContent(
+    row: JournalKeywordRow,
+    keywordStages: Map<String, Int>,
+    onClick: (String) -> Unit,
+) {
+    when (row) {
+        JournalKeywordRow.Hidden, JournalKeywordRow.Empty -> Unit
+        JournalKeywordRow.Failed -> Text(
+            text = "키워드를 만들지 못했어요",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MPAColor.TEXT_SECONDARY.color(),
+            modifier = Modifier.testTag(TestTags.Detail.KEYWORDS_FAILED),
+        )
         JournalKeywordRow.Skeleton -> Row(
             modifier = Modifier
                 .testTag(TestTags.Detail.KEYWORDS_LOADING)
-                .padding(bottom = 24.dp)
                 .semantics { contentDescription = "키워드를 찾는 중" },
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -438,14 +483,13 @@ private fun JournalDetailKeywordRow(state: JournalDetailUiState, onClick: (Strin
         is JournalKeywordRow.Chips -> Row(
             modifier = Modifier
                 .testTag(TestTags.Detail.KEYWORDS)
-                .padding(bottom = 24.dp)
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             row.keywords.forEachIndexed { index, keyword ->
                 JournalDetailKeywordChip(
                     name = keyword.name,
-                    stage = state.keywordStages[keyword.name] ?: 0,
+                    stage = keywordStages[keyword.name] ?: 0,
                     onClick = { onClick(keyword.name) },
                     modifier = Modifier.testTag(TestTags.Detail.keyword(index + 1)),
                 )

@@ -58,6 +58,23 @@ class StubJournalCommentGenerator(
     }
 }
 
+/** Extracts keywords from an entry when it is first saved, or when the user reloads them. */
+fun interface JournalKeywordGenerator {
+    /** Most important first. */
+    suspend fun keywords(title: String, body: String): List<JournalKeyword>
+}
+
+/** Returns fixed keywords after a short delay. Replace with Gemini Nano. */
+class StubJournalKeywordGenerator(private val delayMillis: Long = 1_200) : JournalKeywordGenerator {
+    override suspend fun keywords(title: String, body: String): List<JournalKeyword> {
+        delay(delayMillis)
+        return listOf(
+            JournalKeyword("경청", KeywordSource.AI, influence = 0.92),
+            JournalKeyword("솔직함", KeywordSource.AI, influence = 0.61),
+        )
+    }
+}
+
 /** Local check that swaps the AI comment for the help resource card. */
 object JournalSensitiveContent {
     val phrases = listOf("죽고 싶", "죽고싶", "자살", "자해", "사라지고 싶", "살기 싫", "살고 싶지 않")

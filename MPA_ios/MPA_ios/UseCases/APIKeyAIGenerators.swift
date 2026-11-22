@@ -138,6 +138,21 @@ struct RoutedJournalCommentGenerator: JournalCommentGenerating {
     }
 }
 
+struct RoutedJournalKeywordGenerator: JournalKeywordGenerating {
+    let routing: AIRouting
+    var device: any JournalKeywordGenerating = StubJournalKeywordGenerator()
+
+    func keywords(title: String, body: String) async throws -> [JournalKeyword] {
+        guard case .apiKey(let client, _) = await routing.route() else {
+            return try await device.keywords(title: title, body: body)
+        }
+        let text = try await reportingKeyRejection(routing) {
+            try await client.chat(AIPrompts.keywords(title: title, body: body))
+        }
+        return AIPrompts.parseKeywords(text)
+    }
+}
+
 // MARK: - Prompts
 
 /// The device has no on-device model to shorten entries first, so part of each body is sent
@@ -188,6 +203,41 @@ enum AIPrompts {
             """),
             .user("이번 주 일기예요.\n\n" + entries(sources)),
         ]
+    }
+
+    static let maxKeywords = 5
+
+    static func keywords(title: String, body: String) -> [AIChatMessage] {
+        [
+            .system("""
+            당신은 일기 앱에서 일기 한 편의 키워드를 뽑는 도우미예요. 글쓴이가 이 일기에서 실천하거나 고민한 가치·태도를 나타내는 낱말을 골라요.
+            - 1~\(maxKeywords)개, 중요한 것부터 한 줄에 하나씩 써요.
+            - 각 키워드는 2~4글자 한국어 명사로 써요.
+            - 일기에 실제로 적힌 내용만 근거로 삼아요.
+            - 번호, 기호, 설명 없이 키워드만 출력해요.
+            예시:
+            경청
+            솔직함
+            """),
+            .user("""
+            제목: \(title.isEmpty ? "(없음)" : title)
+            본문:
+            \(excerpt(body, limit: commentBodyLimit))
+            """),
+        ]
+    }
+
+    /// One keyword per line (commas also accepted). Drops numbering, bullets, "#" and quotes, and duplicates.
+    static func parseKeywords(_ text: String) -> [JournalKeyword] {
+        let junk = CharacterSet(charactersIn: "#-*•·\"'“”‘’`.)").union(.whitespaces).union(.decimalDigits)
+        var names: [String] = []
+        for piece in text.components(separatedBy: CharacterSet(charactersIn: "\n,")) {
+            let name = piece.trimmingCharacters(in: junk)
+            if !name.isEmpty, !names.contains(name) { names.append(name) }
+        }
+        return names.prefix(maxKeywords).enumerated().map { index, name in
+            JournalKeyword(name: name, source: .ai, influence: 1 - Double(index) * 0.15)
+        }
     }
 
     static func comment(title: String, body: String) -> [AIChatMessage] {

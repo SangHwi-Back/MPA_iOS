@@ -2,6 +2,7 @@
 
 package com.example.mpa_android.ui.view.journal
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -25,7 +26,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.mpa_android.R
 import com.example.mpa_android.ui.TestTags
+import com.example.mpa_android.model.AnalysisState
 import com.example.mpa_android.model.Journal
+import com.example.mpa_android.model.JournalKeyword
 import com.example.mpa_android.ui.theme.MPAColor
 import com.example.mpa_android.viewmodel.JournalViewModel
 import java.time.LocalDate
@@ -34,6 +37,8 @@ import java.time.format.TextStyle
 import java.util.*
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import java.time.Instant as JavaInstant
 
 /**
@@ -54,8 +59,46 @@ fun JournalEditorScreen(
     var showDatePicker by remember { mutableStateOf(false) }
     var journal by remember { mutableStateOf(Journal(day = day, createdAt = Clock.System.now(), prompt = initialPrompt)) }
     var mode by remember { mutableStateOf(JournalEditorMode.WRITE) }
+    /** Keywords reloaded from the text being edited. Applied on save, dropped on leaving without saving. */
+    var draftKeywords by remember { mutableStateOf<List<JournalKeyword>?>(null) }
+    var isReloadingKeywords by remember { mutableStateOf(false) }
+    var keywordReloadFailed by remember { mutableStateOf(false) }
+    var showDiscardDialog by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     val isEmpty = title.isBlank() && body.isBlank()
+
+    /** A new entry with something written, or an edit that differs from what is stored. */
+    val hasUnsavedChanges = when (mode) {
+        JournalEditorMode.WRITE -> !isEmpty
+        JournalEditorMode.EDIT -> title != journal.title ||
+            body != journal.body ||
+            day != journal.day ||
+            prompt != journal.prompt ||
+            draftKeywords != null
+    }
+
+    fun requestClose() {
+        if (hasUnsavedChanges) showDiscardDialog = true else onClose()
+    }
+
+    BackHandler(enabled = hasUnsavedChanges) { showDiscardDialog = true }
+
+    /** Extracts keywords from the text as it is now. Stored only when the entry is saved. */
+    fun reloadKeywords() {
+        isReloadingKeywords = true
+        keywordReloadFailed = false
+        scope.launch {
+            try {
+                draftKeywords = viewModel.keywords(title, body)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                keywordReloadFailed = true
+            }
+            isReloadingKeywords = false
+        }
+    }
 
     // A journal already written on this day opens in edit mode.
     LaunchedEffect(Unit) {
@@ -70,14 +113,15 @@ fun JournalEditorScreen(
 
     /** Copies the edits into [journal] and stores it. */
     fun save() {
-        journal = journal.copy(
-            day = day,
-            title = title,
-            body = body,
-            prompt = prompt,
-            editedAt = if (mode == JournalEditorMode.EDIT) Clock.System.now() else journal.editedAt,
-        )
-        viewModel.save(journal)
+        journal = journal.copy(day = day, title = title, body = body, prompt = prompt)
+        when (mode) {
+            JournalEditorMode.WRITE -> viewModel.saveNew(journal)
+            JournalEditorMode.EDIT -> {
+                journal = journal.copy(editedAt = Clock.System.now())
+                draftKeywords?.let { journal = journal.withKeywords(it) }
+                viewModel.save(journal)
+            }
+        }
     }
 
     Column(
@@ -89,7 +133,7 @@ fun JournalEditorScreen(
     ) {
         EditorTopBar(
             doneEnabled = !isEmpty,
-            onClose = onClose,
+            onClose = ::requestClose,
             onDone = {
                 save()
                 onClose()
@@ -115,9 +159,16 @@ fun JournalEditorScreen(
             EditorTitleField(value = title, onValueChange = { title = it })
             EditorBodyField(value = body, onValueChange = { body = it })
 
-            if (journal.visibleKeywords.isNotEmpty()) {
+            // Keywords are shown only while editing a saved entry, never while writing a new one.
+            if (mode == JournalEditorMode.EDIT && journal.analysisState != AnalysisState.Unavailable) {
                 Spacer(Modifier.height(16.dp))
-                KeywordsSection(keywords = journal.visibleKeywords.map { it.name })
+                KeywordsSection(
+                    keywords = (draftKeywords ?: journal.visibleKeywords).map { it.name },
+                    isReloading = isReloadingKeywords,
+                    reloadEnabled = !isReloadingKeywords && !isEmpty,
+                    reloadFailed = keywordReloadFailed,
+                    onReload = ::reloadKeywords,
+                )
             }
             Spacer(Modifier.height(16.dp))
         }
@@ -125,6 +176,30 @@ fun JournalEditorScreen(
         EditorBottomToolbar(
             onPhotoClick = { },
             onMicClick = { },
+        )
+    }
+
+    if (showDiscardDialog) {
+        AlertDialog(
+            onDismissRequest = { showDiscardDialog = false },
+            modifier = Modifier.testTag(TestTags.Editor.DISCARD_ALERT),
+            title = { Text("저장하지 않고 나갈까요?") },
+            text = { Text("작성한 내용은 저장되지 않아요.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDiscardDialog = false
+                        onClose()
+                    },
+                    modifier = Modifier.testTag(TestTags.Editor.DISCARD_ALERT_LEAVE),
+                ) { Text("나가기", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showDiscardDialog = false },
+                    modifier = Modifier.testTag(TestTags.Editor.DISCARD_ALERT_KEEP_WRITING),
+                ) { Text("계속 쓰기") }
+            },
         )
     }
 
@@ -293,9 +368,15 @@ private fun EditorBodyField(value: String, onValueChange: (String) -> Unit) {
 
 // ── Keywords (shown only once the entry has been analyzed) ────────────
 @Composable
-private fun KeywordsSection(keywords: List<String>) {
+private fun KeywordsSection(
+    keywords: List<String>,
+    isReloading: Boolean,
+    reloadEnabled: Boolean,
+    reloadFailed: Boolean,
+    onReload: () -> Unit,
+) {
     Column(modifier = Modifier.testTag(TestTags.Editor.KEYWORDS)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Icon(
                 imageVector = ImageVector.vectorResource(R.drawable.ic_sparkle),
                 contentDescription = null,
@@ -307,6 +388,31 @@ private fun KeywordsSection(keywords: List<String>) {
                 text = "이 일기에서 발견한 키워드",
                 style = MaterialTheme.typography.labelMedium,
                 color = MPAColor.AI_ACCENT.color(),
+            )
+            Spacer(Modifier.weight(1f))
+            IconButton(
+                onClick = onReload,
+                enabled = reloadEnabled,
+                modifier = Modifier.testTag(TestTags.Editor.KEYWORDS_RELOAD),
+            ) {
+                if (isReloading) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                } else {
+                    Icon(
+                        imageVector = ImageVector.vectorResource(R.drawable.ic_refresh),
+                        contentDescription = "키워드 다시 불러오기",
+                        tint = MPAColor.AI_ACCENT.color(),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
+        if (reloadFailed) {
+            Text(
+                text = "키워드를 만들지 못했어요",
+                style = MaterialTheme.typography.bodySmall,
+                color = MPAColor.TEXT_SECONDARY.color(),
+                modifier = Modifier.testTag(TestTags.Editor.KEYWORDS_FAILED),
             )
         }
         Spacer(Modifier.height(10.dp))

@@ -9,6 +9,9 @@ import com.example.mpa_android.model.AIText
 import com.example.mpa_android.model.HomeAIGenerator
 import com.example.mpa_android.model.Journal
 import com.example.mpa_android.model.JournalCommentGenerator
+import com.example.mpa_android.model.JournalKeyword
+import com.example.mpa_android.model.JournalKeywordGenerator
+import com.example.mpa_android.model.KeywordSource
 import com.example.mpa_android.model.engine
 import java.time.LocalDate
 import java.time.format.TextStyle
@@ -143,6 +146,19 @@ class RoutedJournalCommentGenerator(
     }
 }
 
+class RoutedJournalKeywordGenerator(
+    private val route: AIRouteProvider,
+    private val rejections: AIKeyRejections,
+    private val device: JournalKeywordGenerator,
+) : JournalKeywordGenerator {
+
+    override suspend fun keywords(title: String, body: String): List<JournalKeyword> {
+        val target = route.resolve() as? AIRoute.ApiKey ?: return device.keywords(title, body)
+        val text = rejections.reporting { target.client.chat(AIPrompts.keywords(title, body)) }
+        return AIPrompts.parseKeywords(text)
+    }
+}
+
 // ---- Prompts ----
 
 /**
@@ -196,6 +212,35 @@ object AIPrompts {
         ),
         AIChatMessage.user("이번 주 일기예요.\n\n" + entries(sources)),
     )
+
+    const val MAX_KEYWORDS = 5
+
+    fun keywords(title: String, body: String): List<AIChatMessage> = listOf(
+        AIChatMessage.system(
+            """
+            |당신은 일기 앱에서 일기 한 편의 키워드를 뽑는 도우미예요. 글쓴이가 이 일기에서 실천하거나 고민한 가치·태도를 나타내는 낱말을 골라요.
+            |- 1~${MAX_KEYWORDS}개, 중요한 것부터 한 줄에 하나씩 써요.
+            |- 각 키워드는 2~4글자 한국어 명사로 써요.
+            |- 일기에 실제로 적힌 내용만 근거로 삼아요.
+            |- 번호, 기호, 설명 없이 키워드만 출력해요.
+            |예시:
+            |경청
+            |솔직함
+            """.trimMargin(),
+        ),
+        AIChatMessage.user("제목: ${title.ifEmpty { "(없음)" }}\n본문:\n${excerpt(body, COMMENT_BODY_LIMIT)}"),
+    )
+
+    private const val KEYWORD_JUNK = "#-*•·\"'“”‘’`.)"
+
+    /** One keyword per line (commas also accepted). Drops numbering, bullets, "#" and quotes, and duplicates. */
+    fun parseKeywords(text: String): List<JournalKeyword> = text
+        .split('\n', ',')
+        .map { piece -> piece.trim { it.isWhitespace() || it.isDigit() || it in KEYWORD_JUNK } }
+        .filter { it.isNotEmpty() }
+        .distinct()
+        .take(MAX_KEYWORDS)
+        .mapIndexed { index, name -> JournalKeyword(name, KeywordSource.AI, influence = 1.0 - index * 0.15) }
 
     fun comment(title: String, body: String): List<AIChatMessage> = listOf(
         AIChatMessage.system(

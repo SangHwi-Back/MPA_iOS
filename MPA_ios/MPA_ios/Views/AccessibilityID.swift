@@ -98,6 +98,9 @@ enum AccessibilityID {
         static let menuDelete = "detail.menu.delete"
         static let keywords = "detail.keywords"
         static let keywordsLoading = "detail.keywords.loading"
+        static let keywordsReload = "detail.keywords.reload"
+        static let keywordsFailed = "detail.keywords.failed"
+        static let keywordsNotice = "detail.keywords.notice"
         static func keyword(_ index: Int) -> String { "detail.keyword.\(index)" }
         static let date = "detail.date"
         static let title = "detail.title"
@@ -130,6 +133,11 @@ enum AccessibilityID {
         static let body = "editor.body"
         static let keywords = "editor.keywords"
         static func keyword(_ index: Int) -> String { "editor.keyword.\(index)" }
+        static let keywordsReload = "editor.keywords.reload"
+        static let keywordsFailed = "editor.keywords.failed"
+        static let discardAlert = "editor.discardAlert"
+        static let discardAlertLeave = "editor.discardAlert.leave"
+        static let discardAlertKeepWriting = "editor.discardAlert.keepWriting"
         static let toolbar = "editor.toolbar"
         static let toolbarPhoto = "editor.toolbar.photo"
         static let toolbarMic = "editor.toolbar.mic"

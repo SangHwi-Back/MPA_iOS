@@ -23,6 +23,17 @@ final class JournalDetailViewModel {
         case hidden
         case skeleton
         case chips([JournalKeyword])
+        /// Not analyzed yet, or no keyword found: only the reload button.
+        case empty
+        /// "키워드를 만들지 못했어요" with the reload button.
+        case failed
+
+        var showsReload: Bool {
+            switch self {
+            case .chips, .empty, .failed: return true
+            case .hidden, .skeleton: return false
+            }
+        }
     }
 
     /// Number of keywords that count as the current principles.
@@ -71,8 +82,12 @@ final class JournalDetailViewModel {
             return .skeleton
         case .analyzed:
             let keywords = Array(journal.visibleKeywords.prefix(Journal.maxKeywordsInDetail))
-            return keywords.isEmpty ? .hidden : .chips(keywords)
-        case .notAnalyzed, .failed, .unavailable:
+            return keywords.isEmpty ? .empty : .chips(keywords)
+        case .notAnalyzed:
+            return .empty
+        case .failed:
+            return .failed
+        case .unavailable:
             return .hidden
         }
     }

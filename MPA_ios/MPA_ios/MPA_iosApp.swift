@@ -27,7 +27,10 @@ struct MPA_iosApp: App {
             ids.compactMap { id in journalRepository.journals.first { $0.id == id }.map(AIJournalSource.init) }
         }
         _settingsViewModel = State(initialValue: settingsViewModel)
-        _journalViewModel = State(initialValue: JournalViewModel(repository: journalRepository))
+        _journalViewModel = State(initialValue: JournalViewModel(
+            repository: journalRepository,
+            keywordGenerator: RoutedJournalKeywordGenerator(routing: routing)
+        ))
         _homeViewModel = State(initialValue: HomeViewModel(repository: journalRepository, generator: homeGenerator))
         journalCommentGenerator = RoutedJournalCommentGenerator(routing: routing)
     }

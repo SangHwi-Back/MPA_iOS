@@ -6,6 +6,7 @@ package com.example.mpa_android.viewmodel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.mpa_android.data.JournalKeywordUpdater
 import com.example.mpa_android.data.JournalRepository
 import com.example.mpa_android.model.AIFeedback
 import com.example.mpa_android.model.AIText
@@ -44,6 +45,12 @@ sealed interface JournalKeywordRow {
     data object Hidden : JournalKeywordRow
     data object Skeleton : JournalKeywordRow
     data class Chips(val keywords: List<JournalKeyword>) : JournalKeywordRow
+    /** Not analyzed yet, or no keyword found: only the reload button. */
+    data object Empty : JournalKeywordRow
+    /** "키워드를 만들지 못했어요" with the reload button. */
+    data object Failed : JournalKeywordRow
+
+    val showsReload: Boolean get() = this is Chips || this == Empty || this == Failed
 }
 
 data class JournalDetailUiState(
@@ -87,6 +94,7 @@ private data class LocalState(
 class JournalDetailViewModel @Inject constructor(
     private val repository: JournalRepository,
     private val generator: JournalCommentGenerator,
+    private val keywordUpdater: JournalKeywordUpdater,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
@@ -147,6 +155,13 @@ class JournalDetailViewModel @Inject constructor(
 
     // ---- Other actions ----
 
+    /** Replaces every keyword with a fresh extraction from the saved title and body. */
+    fun reloadKeywords() {
+        val journal = uiState.value.journal ?: return
+        if (journal.analysisState == AnalysisState.Analyzing) return
+        keywordUpdater.reload(journal)
+    }
+
     fun presentKeyword(name: String?) {
         local.update { it.copy(presentedKeyword = name) }
     }
@@ -174,8 +189,10 @@ class JournalDetailViewModel @Inject constructor(
                 .take(Journal.MAX_KEYWORDS_IN_DETAIL)
                 .takeIf { it.isNotEmpty() }
                 ?.let { JournalKeywordRow.Chips(it) }
-                ?: JournalKeywordRow.Hidden
-            AnalysisState.NotAnalyzed, AnalysisState.Failed, AnalysisState.Unavailable -> JournalKeywordRow.Hidden
+                ?: JournalKeywordRow.Empty
+            AnalysisState.NotAnalyzed -> JournalKeywordRow.Empty
+            AnalysisState.Failed -> JournalKeywordRow.Failed
+            AnalysisState.Unavailable -> JournalKeywordRow.Hidden
         }
 
         /** Summary for the keyword sheet, built from every entry in the app. */
