@@ -198,4 +198,33 @@ final class SettingsViewModelTests: XCTestCase {
 
         XCTAssertEqual(store.stored?.connection.lastTestedAt, Date(timeIntervalSince1970: 1_000))
     }
+
+    // MARK: - AI route
+
+    func testRouteIsDeviceWithoutKey() {
+        guard case .device = sut.aiRoute else { return XCTFail("Expected device route") }
+    }
+
+    func testRouteUsesConnectedProvider() async {
+        await connect()
+
+        guard case .apiKey(_, let engine) = sut.aiRoute else { return XCTFail("Expected API key route") }
+        XCTAssertEqual(engine, .geminiAPIKey)
+    }
+
+    func testKeyRejectedBecomesKeyError() async {
+        await connect()
+        sut.markKeyRejected()
+
+        guard case .keyError = sut.aiConnection else {
+            return XCTFail("Expected keyError, got \(sut.aiConnection)")
+        }
+        guard case .apiKey = sut.aiRoute else { return XCTFail("keyError still routes to the key") }
+    }
+
+    func testKeyRejectedWithoutConnectionDoesNothing() {
+        sut.markKeyRejected()
+
+        XCTAssertEqual(sut.aiConnection, deviceDefault)
+    }
 }

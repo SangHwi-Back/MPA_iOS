@@ -2,6 +2,7 @@
 
 package com.example.mpa_android.viewmodel
 
+import com.example.mpa_android.data.ai.AIKeyRejections
 import com.example.mpa_android.data.ai.InMemoryAIKeyStore
 import com.example.mpa_android.data.ai.StoredAIKey
 import com.example.mpa_android.model.AIConsentRecord
@@ -218,5 +219,38 @@ class SettingsViewModelTest {
         advanceUntilIdle()
 
         assertEquals(2_000L, store.stored?.connection?.lastTestedAtMillis)
+    }
+
+    // ---- Key rejection ----
+
+    @Test
+    fun keyRejectedBecomesKeyError() = runTest(dispatcher) {
+        connect()
+        viewModel.markKeyRejected()
+
+        assertTrue(state.aiConnection is AIConnectionState.KeyError)
+    }
+
+    @Test
+    fun keyRejectedWithoutConnectionDoesNothing() {
+        viewModel.markKeyRejected()
+
+        assertEquals(deviceDefault, state.aiConnection)
+    }
+
+    @Test
+    fun reportedRejectionReachesSettings() = runTest(dispatcher) {
+        val rejections = AIKeyRejections()
+        val restored = SettingsViewModel(
+            { _, _ -> null },
+            { deviceDefault },
+            InMemoryAIKeyStore(StoredAIKey("sk-abcdefxyz", AIKeyConnection(AIProvider.OPENAI, "m", 1, 1))),
+            rejections,
+        )
+        advanceUntilIdle()
+        rejections.report()
+        advanceUntilIdle()
+
+        assertTrue(restored.uiState.value.aiConnection is AIConnectionState.KeyError)
     }
 }

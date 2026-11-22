@@ -15,13 +15,21 @@ struct MPA_iosApp: App {
     
     @State private var journalViewModel: JournalViewModel
     @State private var homeViewModel: HomeViewModel
-    @State private var settingsViewModel = SettingsViewModel()
+    @State private var settingsViewModel: SettingsViewModel
+    private let journalCommentGenerator: any JournalCommentGenerating
 
     init() {
         let context = Persistence.shared.container.mainContext
         let journalRepository = SwiftDataJournalRepository(context: context)
+        let settingsViewModel = SettingsViewModel()
+        let routing = settingsViewModel.aiRouting
+        let homeGenerator = RoutedHomeAIGenerator(routing: routing) { [journalRepository] ids in
+            ids.compactMap { id in journalRepository.journals.first { $0.id == id }.map(AIJournalSource.init) }
+        }
+        _settingsViewModel = State(initialValue: settingsViewModel)
         _journalViewModel = State(initialValue: JournalViewModel(repository: journalRepository))
-        _homeViewModel = State(initialValue: HomeViewModel(repository: journalRepository))
+        _homeViewModel = State(initialValue: HomeViewModel(repository: journalRepository, generator: homeGenerator))
+        journalCommentGenerator = RoutedJournalCommentGenerator(routing: routing)
     }
     
     var body: some Scene {
@@ -55,6 +63,7 @@ struct MPA_iosApp: App {
             .environment(homeViewModel)
             .environment(settingsViewModel)
             .environment(\.hingeStatus, hingeStatus)
+            .environment(\.journalCommentGenerator, journalCommentGenerator)
             .transition(.opacity)
     }
     

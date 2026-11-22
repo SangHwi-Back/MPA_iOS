@@ -13,6 +13,7 @@ struct JournalView: View {
     @Bindable var viewModel: JournalViewModel
     
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.journalCommentGenerator) private var journalCommentGenerator
     @State private var showFullscreenEntryRequest: JournalEditorRequest?
     @State private var openSwipeRowID: UUID?
     @State private var scrollPosition = ScrollPosition(edge: .top)
@@ -73,6 +74,7 @@ struct JournalView: View {
         if let entry = viewModel.entries.first(where: { $0.id == id }) {
             JournalDetailView(
                 journal: entry,
+                generator: journalCommentGenerator,
                 onOpenEntry: { detailPath.append(.detail($0)) },
                 onEdit: onEditEntry,
                 onDelete: { deleted in

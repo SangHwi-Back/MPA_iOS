@@ -163,6 +163,23 @@ final class SettingsViewModel {
         }
     }
 
+    /// The provider rejected the key while writing AI text; cards and this screen show the key error.
+    func markKeyRejected() {
+        if case .connected(let connection) = aiConnection {
+            aiConnection = .keyError(connection)
+        }
+    }
+
+    /// KeyError still routes to the key so a card opened again can find out the key works now.
+    var aiRoute: AIRoute {
+        guard let connection = aiConnection.keyConnection, let key = connectedKey else { return .device }
+        return .apiKey(connection.provider.chatClient(key: key), connection.provider.engine)
+    }
+
+    var aiRouting: AIRouting {
+        AIRouting(route: { [weak self] in self?.aiRoute ?? .device }, keyRejected: { [weak self] in self?.markKeyRejected() })
+    }
+
     func disconnect() {
         keyStore.delete()
         connectedKey = nil

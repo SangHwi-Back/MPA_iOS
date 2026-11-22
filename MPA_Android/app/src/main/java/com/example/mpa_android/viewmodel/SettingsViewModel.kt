@@ -3,6 +3,7 @@ package com.example.mpa_android.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.mpa_android.data.ai.AIKeyRejections
 import com.example.mpa_android.data.ai.AIKeyStore
 import com.example.mpa_android.data.ai.StoredAIKey
 import com.example.mpa_android.model.AIConnectionState
@@ -66,6 +67,7 @@ class SettingsViewModel @Inject constructor(
     private val keyTester: AIKeyTester,
     private val deviceState: AIDeviceStateProvider,
     private val keyStore: AIKeyStore,
+    private val keyRejections: AIKeyRejections = AIKeyRejections(),
 ) : ViewModel() {
 
     internal var now: () -> Long = System::currentTimeMillis
@@ -83,6 +85,17 @@ class SettingsViewModel @Inject constructor(
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
     private var connectedKey: String? = restored?.key
+
+    init {
+        viewModelScope.launch {
+            keyRejections.events.collect { markKeyRejected() }
+        }
+    }
+
+    fun markKeyRejected() {
+        val connection = (_uiState.value.aiConnection as? AIConnectionState.Connected)?.connection ?: return
+        _uiState.update { it.copy(aiConnection = AIConnectionState.KeyError(connection)) }
+    }
 
     fun selectProvider(provider: AIProvider) {
         if (_uiState.value.selectedProvider == provider) return

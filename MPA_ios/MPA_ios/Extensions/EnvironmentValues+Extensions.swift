@@ -11,6 +11,8 @@ extension EnvironmentValues {
     @Entry var hingeStatus: DeviceHingeStatus? = nil
     // MARK: - EnvironmentValues + Journal
     @Entry var editorRequest: Binding<JournalEditorRequest?> = .constant(nil)
+    /// Writes "AI 한마디" in the journal detail. The app sets the one that follows the AI connection.
+    @Entry var journalCommentGenerator: any JournalCommentGenerating = StubJournalCommentGenerator()
 }
 
 enum DeviceHingeStatus {

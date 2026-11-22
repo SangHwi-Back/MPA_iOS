@@ -32,6 +32,7 @@ struct HomeView: View {
     @Binding var isSettingsDetailPresented: Bool
     
     @Environment(HomeViewModel.self) private var homeViewModel
+    @Environment(\.journalCommentGenerator) private var journalCommentGenerator
     
     @Environment(\.hingeStatus)
     private var hingeStatus
@@ -174,6 +175,7 @@ struct HomeView: View {
         if let entry = homeViewModel.entries.first(where: { $0.id == id }) {
             JournalDetailView(
                 journal: entry,
+                generator: journalCommentGenerator,
                 onOpenEntry: openEntry,
                 onEdit: { journal in
                     // Journal 이 없음. Edit 안됨. 알럿 호출
