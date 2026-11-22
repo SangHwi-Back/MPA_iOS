@@ -2,17 +2,18 @@ package com.example.mpa_android.di
 
 import android.content.Context
 import com.example.mpa_android.data.ai.AIKeyStore
+import com.example.mpa_android.data.ai.GeminiNanoDeviceStateProvider
 import com.example.mpa_android.data.ai.HttpAIKeyTester
 import com.example.mpa_android.data.ai.KeystoreAIKeyStore
-import com.example.mpa_android.model.AIConnectionState
 import com.example.mpa_android.model.AIDeviceStateProvider
 import com.example.mpa_android.model.AIKeyTester
-import com.example.mpa_android.model.AIUnavailableReason
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import com.google.mlkit.genai.prompt.Generation
+import com.google.mlkit.genai.prompt.GenerativeModel
 import javax.inject.Singleton
 import okhttp3.OkHttpClient
 
@@ -34,8 +35,11 @@ object SettingsModule {
         context.getSharedPreferences(KeystoreAIKeyStore.PREFERENCES_NAME, Context.MODE_PRIVATE),
     )
 
-    /** Gemini Nano is not integrated yet, so the device reports no on-device AI. */
+    /** The on-device Gemini Nano client, shared by the device state check and the generators. */
     @Provides
-    fun provideAIDeviceStateProvider(): AIDeviceStateProvider =
-        AIDeviceStateProvider { AIConnectionState.NotConnected(AIUnavailableReason.UNSUPPORTED) }
+    @Singleton
+    fun provideGenerativeModel(): GenerativeModel = Generation.getClient()
+
+    @Provides
+    fun provideAIDeviceStateProvider(provider: GeminiNanoDeviceStateProvider): AIDeviceStateProvider = provider
 }

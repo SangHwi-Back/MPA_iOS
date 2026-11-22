@@ -4,13 +4,14 @@
 package com.example.mpa_android.di
 
 import com.example.mpa_android.data.ai.AIKeyRejections
+import com.example.mpa_android.data.ai.GeminiNanoJournalKeywordGenerator
 import com.example.mpa_android.data.ai.RoutedJournalCommentGenerator
 import com.example.mpa_android.data.ai.RoutedJournalKeywordGenerator
 import com.example.mpa_android.model.JournalKeywordGenerator
-import com.example.mpa_android.model.StubJournalKeywordGenerator
 import com.example.mpa_android.data.ai.AIRouteProvider
 import com.example.mpa_android.model.JournalCommentGenerator
 import com.example.mpa_android.model.StubJournalCommentGenerator
+import com.google.mlkit.genai.prompt.GenerativeModel
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -27,6 +28,10 @@ object JournalDetailModule {
         RoutedJournalCommentGenerator(route, rejections, StubJournalCommentGenerator())
 
     @Provides
-    fun provideJournalKeywordGenerator(route: AIRouteProvider, rejections: AIKeyRejections): JournalKeywordGenerator =
-        RoutedJournalKeywordGenerator(route, rejections, StubJournalKeywordGenerator())
+    fun provideJournalKeywordGenerator(
+        route: AIRouteProvider,
+        rejections: AIKeyRejections,
+        model: GenerativeModel,
+    ): JournalKeywordGenerator =
+        RoutedJournalKeywordGenerator(route, rejections, GeminiNanoJournalKeywordGenerator(model))
 }

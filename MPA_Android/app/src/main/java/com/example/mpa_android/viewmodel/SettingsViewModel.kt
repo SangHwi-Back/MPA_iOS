@@ -90,6 +90,17 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             keyRejections.events.collect { markKeyRejected() }
         }
+        refreshDeviceState()
+    }
+
+    /** The device answers asynchronously, so the first frame uses the last known state. */
+    private fun refreshDeviceState() {
+        viewModelScope.launch {
+            val device = deviceState.refresh()
+            _uiState.update { state ->
+                if (state.aiConnection.keyConnection == null) state.copy(aiConnection = device) else state
+            }
+        }
     }
 
     fun markKeyRejected() {
@@ -191,6 +202,7 @@ class SettingsViewModel @Inject constructor(
                 testFailure = null,
             )
         }
+        refreshDeviceState()
     }
 
     fun setBiometricLock(enabled: Boolean) {

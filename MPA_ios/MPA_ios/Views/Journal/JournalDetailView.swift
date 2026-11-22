@@ -209,6 +209,8 @@ struct JournalDetailView: View {
                         reloadKeywordsButton
                     }
                 }
+                // Same height while loading, so the text below does not jump.
+                .frame(minHeight: 44)
                 Text("키워드는 일기 저장 시 자동으로 생성됩니다")
                     .font(.footnote)
                     .foregroundStyle(Color.TEXT_TERTIARY)

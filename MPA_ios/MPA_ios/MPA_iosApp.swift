@@ -29,7 +29,10 @@ struct MPA_iosApp: App {
         _settingsViewModel = State(initialValue: settingsViewModel)
         _journalViewModel = State(initialValue: JournalViewModel(
             repository: journalRepository,
-            keywordGenerator: RoutedJournalKeywordGenerator(routing: routing)
+            keywordGenerator: RoutedJournalKeywordGenerator(
+                routing: routing,
+                device: FoundationModelsJournalKeywordGenerator()
+            )
         ))
         _homeViewModel = State(initialValue: HomeViewModel(repository: journalRepository, generator: homeGenerator))
         journalCommentGenerator = RoutedJournalCommentGenerator(routing: routing)

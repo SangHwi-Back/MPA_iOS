@@ -65,5 +65,9 @@ class StubAIKeyTester : AIKeyTester {
 }
 
 fun interface AIDeviceStateProvider {
+    /** The last known state, for the first frame. */
     fun current(): AIConnectionState
+
+    /** Asks the device again. Providers that can only answer asynchronously override this. */
+    suspend fun refresh(): AIConnectionState = current()
 }
