@@ -117,7 +117,7 @@ private struct HomeContentToolbar: ToolbarContent {
     @Environment(HomeViewModel.self) private var homeViewModel: HomeViewModel
     
     var body: some ToolbarContent {
-        if !homeViewModel.aiStatus.isAvailable {
+        if homeViewModel.aiStatus.showsWarning {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     homeViewModel.isAlertPresented = true

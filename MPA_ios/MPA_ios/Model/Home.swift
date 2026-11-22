@@ -29,6 +29,12 @@ enum HomeAIStatus: Equatable {
         return true
     }
 
+    /// The warning button is for AI the user cannot use. Turning the device AI off on purpose shows none (2).
+    var showsWarning: Bool {
+        guard case .unavailable(let reason) = self else { return false }
+        return reason != .switchedOff
+    }
+
     var engine: AIEngine? {
         switch self {
         case .available(let engine), .keyError(let engine): return engine
@@ -64,6 +70,7 @@ extension AIUnavailableReason {
         case .unsupported: cause = "이 기기는 Apple Intelligence를 지원하지 않아요."
         case .turnedOff: cause = "설정에서 Apple Intelligence가 꺼져 있어요."
         case .downloading: cause = "AI 모델을 내려받고 있어요. 준비되면 자동으로 켜져요."
+        case .switchedOff: cause = "설정에서 기기 내장 AI를 꺼 두었어요."
         }
         return cause + "\n일기 쓰기는 그대로 사용할 수 있어요."
     }

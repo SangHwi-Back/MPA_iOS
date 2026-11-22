@@ -19,6 +19,9 @@ sealed interface HomeAIStatus {
 
     val isAvailable: Boolean get() = this !is Unavailable
 
+    /** The warning button is for AI the user cannot use. Turning Gemini Nano off on purpose shows none (settings 2). */
+    val showsWarning: Boolean get() = this is Unavailable && reason != AIUnavailableReason.SWITCHED_OFF
+
     val engine: AIEngine? get() = null
 
     companion object {
@@ -49,6 +52,7 @@ val AIUnavailableReason.homeAlertMessage: String
             AIUnavailableReason.UNSUPPORTED -> "이 기기는 Gemini Nano를 지원하지 않아요."
             AIUnavailableReason.TURNED_OFF -> "기기 내 AI(Gemini Nano)가 꺼져 있어요."
             AIUnavailableReason.DOWNLOADING -> "AI 모델을 내려받고 있어요. 준비되면 자동으로 켜져요."
+            AIUnavailableReason.SWITCHED_OFF -> "설정에서 기기 내장 AI를 꺼 두었어요."
         }
         return "$cause\n일기 쓰기는 그대로 사용할 수 있어요."
     }

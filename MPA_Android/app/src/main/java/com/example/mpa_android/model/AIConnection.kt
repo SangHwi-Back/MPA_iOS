@@ -16,6 +16,46 @@ enum class AIUnavailableReason(val message: String) {
     UNSUPPORTED("이 기기는 Gemini Nano를 지원하지 않아요. 내 API 키를 연결하면 조언·요약·원칙을 쓸 수 있어요."),
     TURNED_OFF("Gemini Nano가 꺼져 있어요. 내 API 키를 연결하면 조언·요약·원칙을 쓸 수 있어요."),
     DOWNLOADING("Gemini Nano를 내려받는 중이에요. 내 API 키를 연결하면 바로 조언·요약·원칙을 쓸 수 있어요."),
+
+    /** Gemini Nano works, but the user turned the "기기 내장 AI 사용" switch off and has no key ("일기 앱 모드"). */
+    SWITCHED_OFF("기기 내장 AI가 꺼져 있어요. 켜거나 내 API 키를 연결하면 조언·요약·원칙을 쓸 수 있어요."),
+}
+
+/** The switch row subtitle while Gemini Nano cannot be turned on (4.1a). Null when the switch works. */
+val AIUnavailableReason.switchCaption: String?
+    get() = when (this) {
+        AIUnavailableReason.UNSUPPORTED -> "이 기기에서는 켤 수 없어요"
+        AIUnavailableReason.TURNED_OFF -> "설정에서 Gemini Nano를 켜면 쓸 수 있어요"
+        AIUnavailableReason.DOWNLOADING -> "준비되면 켤 수 있어요"
+        AIUnavailableReason.SWITCHED_OFF -> null
+    }
+
+/** The AI that writes keywords and cards, named in the "AI를 바꿀까요?" dialog (4.5). */
+sealed interface AIChoice {
+    val displayName: String
+
+    data object Device : AIChoice {
+        override val displayName = "Gemini Nano"
+    }
+
+    data class Key(val provider: AIProvider) : AIChoice {
+        override val displayName get() = "${provider.displayName} (내 API 키)"
+    }
+}
+
+/** A switch to another AI waiting for the "AI를 바꿀까요?" dialog. */
+data class AIChangeRequest(val change: Change, val from: AIChoice, val to: AIChoice) {
+    sealed interface Change {
+        data object TurnOnDevice : Change
+        data object TurnOffDevice : Change
+
+        /** A tested key of another provider. Saved only after [바꾸기]. */
+        data class UseKey(val key: String, val connection: AIKeyConnection) : Change
+    }
+
+    val message: String
+        get() = "${from.displayName}에서 ${to.displayName}로 바꿔요. 앞으로 쓰는 일기는 다른 AI가 키워드를 찾기 때문에 " +
+            "지금까지와 다르게 추출될 수 있어요. 이미 쓴 일기의 키워드와 원칙은 바뀌지 않아요."
 }
 
 data class AIKeyConnection(
@@ -64,10 +104,11 @@ class StubAIKeyTester : AIKeyTester {
     }
 }
 
+/** Whether Gemini Nano can run. Null means it can; otherwise the reason it cannot. */
 fun interface AIDeviceStateProvider {
-    /** The last known state, for the first frame. */
-    fun current(): AIConnectionState
+    /** The last known answer, for the first frame. */
+    fun current(): AIUnavailableReason?
 
     /** Asks the device again. Providers that can only answer asynchronously override this. */
-    suspend fun refresh(): AIConnectionState = current()
+    suspend fun refresh(): AIUnavailableReason? = current()
 }

@@ -29,11 +29,11 @@ final class SettingsViewModelTests: XCTestCase {
     override func setUp() async throws {
         tester = FakeKeyTester()
         store = InMemoryAIKeyStore()
-        let deviceDefault = self.deviceDefault
         sut = SettingsViewModel(
             keyTester: tester,
             keyStore: store,
-            deviceState: { deviceDefault },
+            settings: UserDefaults(suiteName: "test.\(UUID().uuidString)")!,
+            deviceAvailability: { .unsupported },
             biometricLockTitle: "Face ID로 잠금",
             now: { Date(timeIntervalSince1970: 1_000) }
         )
@@ -183,7 +183,8 @@ final class SettingsViewModelTests: XCTestCase {
         let restored = SettingsViewModel(
             keyTester: tester,
             keyStore: InMemoryAIKeyStore(stored: StoredAIKey(key: "sk-abcdefxyz", connection: connection)),
-            deviceState: { .notConnected(.unsupported) },
+            settings: UserDefaults(suiteName: "test.\(UUID().uuidString)")!,
+            deviceAvailability: { .unsupported },
             biometricLockTitle: "Face ID로 잠금",
             now: { Date(timeIntervalSince1970: 1_000) }
         )

@@ -24,13 +24,18 @@ struct SettingsAIConnectionDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 statusCard
+                deviceAISection
 
                 if viewModel.showsKeyInput {
                     keyInputSection
                 }
-                if let connection = viewModel.aiConnection.keyConnection, !viewModel.isEditingKey {
-                    connectionInfoSection(connection)
-                    disconnectSection
+                if let connection = viewModel.keyConnection, !viewModel.isEditingKey {
+                    if viewModel.isKeyOnStandby {
+                        standbyKeySection(connection)
+                    } else {
+                        connectionInfoSection(connection)
+                        disconnectSection
+                    }
                 }
             }
             .frame(maxWidth: isRegular ? 558 : .infinity, alignment: .leading)
@@ -64,6 +69,30 @@ struct SettingsAIConnectionDetailView: View {
             Button("연결 해제", role: .destructive, action: viewModel.disconnect)
             Button("취소", role: .cancel) {}
         }
+        .alert(
+            "기기 내장 AI를 끌까요?",
+            isPresented: $viewModel.isTurnOffDeviceConfirmPresented
+        ) {
+            Button("취소", role: .cancel) {}
+            Button("끄기", role: .destructive, action: viewModel.confirmTurnOffDevice)
+        } message: {
+            Text("AI 기능이 꺼지고 일기 앱으로 사용돼요")
+        }
+        .alert(
+            "AI를 바꿀까요?",
+            isPresented: Binding(
+                get: { viewModel.pendingAIChange != nil },
+                set: { if !$0 { viewModel.cancelAIChange() } }
+            ),
+            presenting: viewModel.pendingAIChange
+        ) { _ in
+            Button("취소", role: .cancel, action: viewModel.cancelAIChange)
+            Button("바꾸기", action: viewModel.confirmAIChange)
+                .keyboardShortcut(.defaultAction)
+        } message: { request in
+            Text(request.message)
+        }
+        .onAppear(perform: viewModel.refreshDeviceAvailability)
     }
 
     // MARK: - Status card
@@ -71,6 +100,14 @@ struct SettingsAIConnectionDetailView: View {
     @ViewBuilder
     private var statusCard: some View {
         switch viewModel.aiConnection {
+        case .notConnected(.switchedOff):
+            StatusCard(
+                kind: .plain,
+                title: "연결 안 됨",
+                detail: AIUnavailableReason.switchedOff.message,
+                caption: nil,
+                isRegular: isRegular
+            )
         case .notConnected(let reason):
             StatusCard(
                 kind: .warning,
@@ -79,22 +116,14 @@ struct SettingsAIConnectionDetailView: View {
                 caption: "일기 쓰기는 그대로 사용할 수 있어요.",
                 isRegular: isRegular
             )
-        case .deviceAI(let hasStandbyKey):
-            VStack(alignment: .leading, spacing: 20) {
-                StatusCard(
-                    kind: .success,
-                    title: hasStandbyKey ? "기기 내장 AI 사용 중 · 내 키는 대기 중" : "기기 내장 AI 사용 중",
-                    detail: "Apple Intelligence로 기기 안에서 분석해요",
-                    caption: nil,
-                    isRegular: isRegular
-                )
-                detailCard {
-                    SettingsRow(title: "고급: 내 API 키 사용", titleColor: .TEXT_TERTIARY) {
-                        EmptyView()
-                    }
-                }
-                .disabled(true)
-            }
+        case .deviceAI:
+            StatusCard(
+                kind: .success,
+                title: "기기 내장 AI 사용 중",
+                detail: "Apple Intelligence로 이 \(deviceName) 안에서 분석해요.",
+                caption: nil,
+                isRegular: isRegular
+            )
         case .connected(let connection):
             StatusCard(
                 kind: .success,
@@ -112,6 +141,73 @@ struct SettingsAIConnectionDetailView: View {
                 isRegular: isRegular
             )
         }
+    }
+
+    // MARK: - Device AI (4.1a, 4.1b)
+
+    private var deviceAISection: some View {
+        let reason = viewModel.deviceUnavailableReason
+        let isAvailable = reason == nil
+
+        return VStack(alignment: .leading, spacing: 8) {
+            SectionLabel(title: "기기 내장 AI 사용", isRegular: isRegular)
+
+            detailCard {
+                VStack(alignment: .leading, spacing: 0) {
+                    Toggle(isOn: Binding(
+                        get: { viewModel.isOnDeviceEnabled },
+                        set: { viewModel.requestOnDeviceEnabled($0) }
+                    )) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Apple Intelligence")
+                                .font(.system(size: 17))
+                                .foregroundStyle(Color.TEXT_PRIMARY)
+                            Text(reason?.switchCaption ?? "일기를 이 \(deviceName) 안에서만 분석해요")
+                                .font(.system(size: 14))
+                                .foregroundStyle(Color.TEXT_SECONDARY)
+                        }
+                    }
+                    .tint(Color.BRAND_PRIMARY)
+                    .disabled(!isAvailable)
+                    .opacity(isAvailable ? 1 : 0.45)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .frame(minHeight: SettingsLayout.rowHeight)
+
+                    if viewModel.isKeyOnStandby, let connection = viewModel.keyConnection {
+                        standbyWarningCard(connection.provider)
+                            .padding(.horizontal, 16)
+                            .padding(.bottom, 14)
+                    }
+                }
+            }
+        }
+    }
+
+    private func standbyWarningCard(_ provider: AIProvider) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image("status_disconnected")
+                .resizable()
+                .frame(width: 36, height: 36)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("저장된 API 키는 사용하지 않아요")
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(Color.TEXT_PRIMARY)
+                Text("기기 내장 AI를 켜 두는 동안 \(provider.displayName) 키는 이 \(deviceName)에 보관만 되고, 일기는 외부로 보내지 않아요.")
+                    .font(.system(size: 15))
+                    .lineSpacing(3)
+                    .foregroundStyle(Color.TEXT_PRIMARY)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("키가 더 필요 없다면 아래에서 연결을 해제하세요.")
+                    .font(.system(size: 14))
+                    .foregroundStyle(Color.TEXT_SECONDARY)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.SUNKEN, in: .rect(cornerRadius: 16))
     }
 
     // MARK: - Key input
@@ -166,6 +262,12 @@ struct SettingsAIConnectionDetailView: View {
                     }
                 }
                 .padding(14)
+                .disabled(viewModel.isKeyInputLocked)
+                .opacity(viewModel.isKeyInputLocked ? 0.45 : 1)
+            }
+
+            if viewModel.isKeyInputLocked {
+                SettingsFootnote("기기 내장 AI를 끄면 사용할 수 있어요")
             }
 
             SettingsFootnote("키는 이 기기의 키체인에만 저장되고, 개발자 서버를 거치지 않아요. 요금은 입력한 키의 계정에 부과돼요.")
@@ -253,7 +355,7 @@ struct SettingsAIConnectionDetailView: View {
 
     private func connectionInfoSection(_ connection: AIKeyConnection) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionLabel(title: "연결 정보", isRegular: isRegular)
+            SectionLabel(title: "내 API 키로 연결", isRegular: isRegular)
 
             detailCard {
                 infoRow(label: "제공자") {
@@ -309,11 +411,43 @@ struct SettingsAIConnectionDetailView: View {
         }
     }
 
-    private func infoRow<Value: View>(label: String, @ViewBuilder value: () -> Value) -> some View {
+    /// Device AI on with a saved key: provider and key are shown dimmed, only "연결 해제" works (4.4).
+    private func standbyKeySection(_ connection: AIKeyConnection) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionLabel(title: "내 API 키로 연결 · 대기 중", isRegular: isRegular)
+
+            detailCard {
+                infoRow(label: "제공자", labelColor: .TEXT_TERTIARY) {
+                    SettingsRowValue(text: connection.provider.displayName, color: .TEXT_TERTIARY)
+                }
+                infoDivider
+                infoRow(label: "API 키", labelColor: .TEXT_TERTIARY) {
+                    Text(connection.maskedKey)
+                        .font(.system(size: 15, design: .monospaced))
+                        .foregroundStyle(Color.TEXT_TERTIARY)
+                        .lineLimit(1)
+                }
+                infoDivider
+                SettingsActionRow(title: "연결 해제", color: .DANGER) {
+                    viewModel.isDisconnectConfirmPresented = true
+                }
+                .padding(.leading, 2)
+            }
+
+            SettingsFootnote("연결을 해제하면 키가 키체인에서 지워지고 외부 전송 동의도 철회돼요. 일기는 그대로 남아요.")
+                .padding(.top, 2)
+        }
+    }
+
+    private func infoRow<Value: View>(
+        label: String,
+        labelColor: Color = .TEXT_PRIMARY,
+        @ViewBuilder value: () -> Value
+    ) -> some View {
         HStack {
             Text(label)
                 .font(.system(size: 16))
-                .foregroundStyle(Color.TEXT_PRIMARY)
+                .foregroundStyle(labelColor)
             Spacer(minLength: 12)
             value()
         }
@@ -329,6 +463,10 @@ struct SettingsAIConnectionDetailView: View {
     }
 
     // MARK: - Helpers
+
+    private var deviceName: String {
+        UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
+    }
 
     private func detailCard<Content: View>(@ViewBuilder content: @escaping () -> Content) -> some View {
         DetailCard(isRegular: isRegular, content: content)
@@ -403,7 +541,8 @@ private struct DetailCard<Content: View>: View {
 
 private struct StatusCard: View {
     enum Kind {
-        case warning, success
+        /// "연결 안 됨" chosen by the user: no icon (4.1).
+        case warning, success, plain
     }
 
     let kind: Kind
@@ -415,7 +554,13 @@ private struct StatusCard: View {
     var body: some View {
         DetailCard(isRegular: isRegular) {
             Group {
-                if isRegular {
+                if kind == .plain {
+                    VStack(alignment: .leading, spacing: 4) {
+                        titleText
+                            .foregroundStyle(Color.TEXT_PRIMARY)
+                        bodyText
+                    }
+                } else if isRegular {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(spacing: 10) {
                             Image(systemName: kind == .warning ? "exclamationmark.triangle" : "checkmark.circle")

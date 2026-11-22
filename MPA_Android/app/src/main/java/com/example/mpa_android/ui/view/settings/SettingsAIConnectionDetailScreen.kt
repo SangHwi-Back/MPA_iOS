@@ -39,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +48,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -57,6 +59,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -68,7 +71,8 @@ import com.example.mpa_android.R
 import com.example.mpa_android.model.AIConnectionState
 import com.example.mpa_android.model.AIKeyConnection
 import com.example.mpa_android.model.AIProvider
-import com.example.mpa_android.model.keyConnection
+import com.example.mpa_android.model.AIUnavailableReason
+import com.example.mpa_android.model.switchCaption
 import com.example.mpa_android.ui.theme.MPAColor
 import com.example.mpa_android.viewmodel.SettingsUiState
 import com.example.mpa_android.viewmodel.SettingsViewModel
@@ -116,16 +120,66 @@ fun SettingsAIConnectionDetailScreen(
         StatusCard(state.aiConnection)
         Spacer(Modifier.height(20.dp))
 
+        DeviceAISection(state, viewModel)
+
         if (state.showsKeyInput) {
             KeyInputSection(state, viewModel)
         }
-        val connection = state.aiConnection.keyConnection
+        val connection = state.keyConnection
         if (connection != null && !state.isEditingKey) {
-            ConnectionInfoSection(state, connection, viewModel)
+            if (state.isKeyOnStandby) {
+                StandbyKeySection(connection, viewModel)
+            } else {
+                ConnectionInfoSection(state, connection, viewModel)
+            }
         }
-        if (state.aiConnection is AIConnectionState.DeviceAI) {
-            SettingsSectionHeader("고급: 내 API 키 사용")
-        }
+    }
+
+    LaunchedEffect(Unit) { viewModel.refreshDeviceState() }
+
+    if (state.isTurnOffDeviceConfirmPresented) {
+        AlertDialog(
+            onDismissRequest = viewModel::dismissTurnOffDevice,
+            containerColor = MPAColor.CONTAINER.color(),
+            title = { Text("기기 내장 AI를 끌까요?") },
+            text = { Text("AI 기능이 꺼지고 일기 앱으로 사용돼요") },
+            confirmButton = {
+                TextButton(onClick = viewModel::confirmTurnOffDevice) {
+                    Text("끄기", color = MPAColor.DANGER.color())
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::dismissTurnOffDevice) {
+                    Text("취소", color = MPAColor.BRAND_PRIMARY.color())
+                }
+            },
+        )
+    }
+
+    state.pendingAIChange?.let { request ->
+        AlertDialog(
+            onDismissRequest = viewModel::cancelAIChange,
+            containerColor = MPAColor.CONTAINER.color(),
+            icon = {
+                Icon(
+                    imageVector = ImageVector.vectorResource(R.drawable.ic_swap),
+                    contentDescription = null,
+                    tint = MPAColor.BRAND_PRIMARY.color(),
+                )
+            },
+            title = { Text("AI를 바꿀까요?", textAlign = TextAlign.Center) },
+            text = { Text(request.message) },
+            confirmButton = {
+                TextButton(onClick = viewModel::confirmAIChange) {
+                    Text("바꾸기", color = MPAColor.BRAND_PRIMARY.color())
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::cancelAIChange) {
+                    Text("취소", color = MPAColor.BRAND_PRIMARY.color())
+                }
+            },
+        )
     }
 
     if (state.isConsentPresented) {
@@ -168,6 +222,13 @@ fun SettingsAIConnectionDetailScreen(
 @Composable
 private fun StatusCard(state: AIConnectionState) {
     when (state) {
+        is AIConnectionState.NotConnected if state.reason == AIUnavailableReason.SWITCHED_OFF -> StatusCardBody(
+            isWarning = true,
+            showsIcon = false,
+            title = "연결 안 됨",
+            detail = state.reason.message,
+            caption = null,
+        )
         is AIConnectionState.NotConnected -> StatusCardBody(
             isWarning = true,
             title = "연결 안 됨",
@@ -176,8 +237,8 @@ private fun StatusCard(state: AIConnectionState) {
         )
         is AIConnectionState.DeviceAI -> StatusCardBody(
             isWarning = false,
-            title = if (state.hasStandbyKey) "기기 내장 AI 사용 중 · 내 키는 대기 중" else "기기 내장 AI 사용 중",
-            detail = "Gemini Nano로 기기 안에서 분석해요",
+            title = "기기 내장 AI 사용 중",
+            detail = "Gemini Nano로 이 휴대전화 안에서 분석해요.",
             caption = null,
         )
         is AIConnectionState.Connected -> {
@@ -201,6 +262,7 @@ private fun StatusCard(state: AIConnectionState) {
 @Composable
 private fun StatusCardBody(
     isWarning: Boolean,
+    showsIcon: Boolean = true,
     title: String,
     detail: String,
     caption: String?,
@@ -219,14 +281,16 @@ private fun StatusCardBody(
             .padding(18.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Icon(
-            imageVector = ImageVector.vectorResource(
-                if (isWarning) R.drawable.ic_alert_dialog else R.drawable.ic_status_connected_outline,
-            ),
-            contentDescription = null,
-            tint = if (isWarning) MPAColor.WARNING_TEXT.color() else Color.Unspecified,
-            modifier = Modifier.size(24.dp),
-        )
+        if (showsIcon) {
+            Icon(
+                imageVector = ImageVector.vectorResource(
+                    if (isWarning) R.drawable.ic_alert_dialog else R.drawable.ic_status_connected_outline,
+                ),
+                contentDescription = null,
+                tint = if (isWarning) MPAColor.WARNING_TEXT.color() else Color.Unspecified,
+                modifier = Modifier.size(24.dp),
+            )
+        }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(text = title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = contentColor)
             Text(text = detail, fontSize = 15.sp, lineHeight = 22.sp, color = contentColor)
@@ -237,15 +301,101 @@ private fun StatusCardBody(
     }
 }
 
+// ─── Device AI (4.1a, 4.1b) ───
+
+@Composable
+private fun DeviceAISection(state: SettingsUiState, viewModel: SettingsViewModel) {
+    val reason = state.deviceUnavailable
+    val isAvailable = reason == null
+
+    SettingsSectionHeader("기기 내장 AI 사용")
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 72.dp)
+            .alpha(if (isAvailable) 1f else 0.38f)
+            .padding(horizontal = SettingsGutter),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = "Gemini Nano", fontSize = 16.sp, color = MPAColor.TEXT_PRIMARY.color())
+            Text(
+                text = reason?.switchCaption ?: "일기를 이 휴대전화 안에서만 분석해요",
+                fontSize = 14.sp,
+                color = MPAColor.TEXT_SECONDARY.color(),
+            )
+        }
+        SettingsSwitch(
+            checked = state.isOnDeviceEnabled,
+            onCheckedChange = viewModel::requestOnDeviceEnabled,
+            enabled = isAvailable,
+        )
+    }
+
+    if (state.isKeyOnStandby) {
+        state.keyConnection?.let { StandbyWarningCard(it.provider) }
+    }
+    Spacer(Modifier.height(12.dp))
+}
+
+@Composable
+private fun StandbyWarningCard(provider: AIProvider) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = ScreenInset, vertical = 8.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(MPAColor.CONTAINER.color())
+            .padding(18.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Icon(
+            imageVector = ImageVector.vectorResource(R.drawable.ic_alert_dialog),
+            contentDescription = null,
+            tint = MPAColor.WARNING_TEXT.color(),
+            modifier = Modifier.size(24.dp),
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = "저장된 API 키는 사용하지 않아요",
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                color = MPAColor.TEXT_PRIMARY.color(),
+            )
+            Text(
+                text = "기기 내장 AI를 켜 두는 동안 ${provider.displayName} 키는 이 휴대전화에 보관만 되고, 일기는 외부로 보내지 않아요.",
+                fontSize = 15.sp,
+                lineHeight = 22.sp,
+                color = MPAColor.TEXT_PRIMARY.color(),
+            )
+            Text(
+                text = "키가 더 필요 없다면 아래에서 연결을 해제하세요.",
+                fontSize = 14.sp,
+                color = MPAColor.TEXT_SECONDARY.color(),
+            )
+        }
+    }
+}
+
 // ─── Key input ───
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun KeyInputSection(state: SettingsUiState, viewModel: SettingsViewModel) {
     val uriHandler = LocalUriHandler.current
+    val isLocked = state.isKeyInputLocked
 
     SettingsSectionHeader("내 API 키로 연결")
+    if (isLocked) {
+        Text(
+            text = "기기 내장 AI를 끄면 사용할 수 있어요",
+            fontSize = 14.sp,
+            color = MPAColor.TEXT_SECONDARY.color(),
+            modifier = Modifier.padding(horizontal = SettingsGutter, vertical = 4.dp),
+        )
+    }
     Spacer(Modifier.height(4.dp))
+    Column(Modifier.alpha(if (isLocked) 0.38f else 1f)) {
 
     SingleChoiceSegmentedButtonRow(
         modifier = Modifier
@@ -256,7 +406,7 @@ private fun KeyInputSection(state: SettingsUiState, viewModel: SettingsViewModel
             SegmentedButton(
                 selected = state.selectedProvider == provider,
                 onClick = { viewModel.selectProvider(provider) },
-                enabled = !state.isTesting,
+                enabled = !state.isTesting && !isLocked,
                 shape = SegmentedButtonDefaults.itemShape(index = index, count = AIProvider.entries.size),
                 colors = SegmentedButtonDefaults.colors(
                     activeContainerColor = MPAColor.BRAND_CONTAINER.color(),
@@ -280,7 +430,7 @@ private fun KeyInputSection(state: SettingsUiState, viewModel: SettingsViewModel
 
     Row(
         modifier = Modifier
-            .clickable { uriHandler.openUri(state.selectedProvider.keyIssueUrl) }
+            .clickable(enabled = !isLocked) { uriHandler.openUri(state.selectedProvider.keyIssueUrl) }
             .heightIn(min = 48.dp)
             .padding(horizontal = SettingsGutter),
         verticalAlignment = Alignment.CenterVertically,
@@ -338,6 +488,7 @@ private fun KeyInputSection(state: SettingsUiState, viewModel: SettingsViewModel
             Text("취소", color = MPAColor.BRAND_PRIMARY.color())
         }
     }
+    }
 
     SettingsFootnote(
         "키는 이 기기의 Android 키 저장소에만 저장되고, 개발자 서버를 거치지 않아요. 요금은 입력한 키의 계정에 부과돼요.",
@@ -356,6 +507,7 @@ private fun KeyField(state: SettingsUiState, viewModel: SettingsViewModel) {
     OutlinedTextField(
         value = state.apiKeyInput,
         onValueChange = viewModel::updateApiKey,
+        enabled = !state.isKeyInputLocked,
         label = { Text("API 키") },
         singleLine = true,
         isError = errorMessage != null,
@@ -411,7 +563,7 @@ private fun ConnectionInfoSection(
     connection: AIKeyConnection,
     viewModel: SettingsViewModel,
 ) {
-    SettingsSectionHeader("연결 정보")
+    SettingsSectionHeader("내 API 키로 연결")
 
     InfoRow(label = "제공자", value = connection.provider.displayName)
     InfoRow(label = "API 키", value = connection.maskedKey, valueIsMonospace = true) {
@@ -464,11 +616,34 @@ private fun ConnectionInfoSection(
     SettingsFootnote("연결을 해제하면 키가 Android 키 저장소에서 지워지고 외부 전송 동의도 철회돼요. 일기는 그대로 남아요.")
 }
 
+/** Gemini Nano on with a saved key: provider and key are dimmed, only "연결 해제" works (4.4). */
+@Composable
+private fun StandbyKeySection(connection: AIKeyConnection, viewModel: SettingsViewModel) {
+    SettingsSectionHeader("내 API 키로 연결 · 대기 중")
+
+    InfoRow(label = "제공자", value = connection.provider.displayName, isDimmed = true)
+    InfoRow(label = "API 키", value = connection.maskedKey, valueIsMonospace = true, isDimmed = true)
+    Spacer(Modifier.height(16.dp))
+
+    OutlinedButton(
+        onClick = viewModel::requestDisconnect,
+        border = BorderStroke(1.dp, MPAColor.DANGER.color()),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = ScreenInset)
+            .height(48.dp),
+    ) {
+        Text("연결 해제", fontWeight = FontWeight.Bold, color = MPAColor.DANGER.color())
+    }
+    SettingsFootnote("연결을 해제하면 키가 Android 키 저장소에서 지워지고 외부 전송 동의도 철회돼요. 일기는 그대로 남아요.")
+}
+
 @Composable
 private fun InfoRow(
     label: String,
     value: String,
     valueIsMonospace: Boolean = false,
+    isDimmed: Boolean = false,
     trailing: @Composable () -> Unit = {},
 ) {
     Row(
@@ -479,12 +654,16 @@ private fun InfoRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = label, fontSize = 16.sp, color = MPAColor.TEXT_PRIMARY.color())
+            Text(
+                text = label,
+                fontSize = 16.sp,
+                color = if (isDimmed) MPAColor.TEXT_TERTIARY.color() else MPAColor.TEXT_PRIMARY.color(),
+            )
             Text(
                 text = value,
                 fontSize = 14.sp,
                 fontFamily = if (valueIsMonospace) FontFamily.Monospace else null,
-                color = MPAColor.TEXT_SECONDARY.color(),
+                color = if (isDimmed) MPAColor.TEXT_TERTIARY.color() else MPAColor.TEXT_SECONDARY.color(),
             )
         }
         trailing()
@@ -644,7 +823,7 @@ private const val PREVIEW_KEY = "AIzaSyD00000000"
 @Composable
 private fun AIConnectionDetailPreview() {
     val viewModel = remember {
-        previewSettingsViewModel(PreviewNotConnected).apply { updateApiKey(PREVIEW_KEY) }
+        previewSettingsViewModel(AIUnavailableReason.UNSUPPORTED).apply { updateApiKey(PREVIEW_KEY) }
     }
     SettingsAIConnectionDetailScreen(viewModel = viewModel, onBack = {})
 }
@@ -668,7 +847,33 @@ private fun BeforeConfirmPreview() {
 @Composable
 private fun AfterConfirmPreview() {
     val viewModel = remember {
-        previewSettingsViewModel(AIConnectionState.Connected(PreviewKeyConnection))
+        previewSettingsViewModel(deviceUnavailable = null, onDeviceEnabled = false, connection = PreviewKeyConnection)
     }
+    SettingsAIConnectionDetailScreen(viewModel = viewModel, onBack = {})
+}
+
+@Preview(name = "confirmAIChange", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun ConfirmAIChangePreview() {
+    val viewModel = remember {
+        previewSettingsViewModel(deviceUnavailable = null, onDeviceEnabled = false, connection = PreviewKeyConnection)
+            .apply { requestOnDeviceEnabled(true) }
+    }
+    SettingsAIConnectionDetailScreen(viewModel = viewModel, onBack = {})
+}
+
+@Preview(name = "afterEnableDeviceAIButCloudAIKeyAlsoExist", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun AfterEnableDeviceAIPreview() {
+    val viewModel = remember {
+        previewSettingsViewModel(deviceUnavailable = null, onDeviceEnabled = true, connection = PreviewKeyConnection)
+    }
+    SettingsAIConnectionDetailScreen(viewModel = viewModel, onBack = {})
+}
+
+@Preview(name = "deviceAIOff", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun DeviceAIOffPreview() {
+    val viewModel = remember { previewSettingsViewModel(deviceUnavailable = null, onDeviceEnabled = false) }
     SettingsAIConnectionDetailScreen(viewModel = viewModel, onBack = {})
 }

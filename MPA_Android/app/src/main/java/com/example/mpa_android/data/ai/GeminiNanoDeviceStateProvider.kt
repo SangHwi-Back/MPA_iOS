@@ -1,7 +1,6 @@
 // [NO AC] Spec: specs/settings/SCREEN_SPEC.md
 package com.example.mpa_android.data.ai
 
-import com.example.mpa_android.model.AIConnectionState
 import com.example.mpa_android.model.AIDeviceStateProvider
 import com.example.mpa_android.model.AIUnavailableReason
 import com.google.mlkit.genai.common.FeatureStatus
@@ -25,20 +24,20 @@ class GeminiNanoDeviceStateProvider @Inject constructor(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    @Volatile private var last: AIConnectionState = AIConnectionState.NotConnected(AIUnavailableReason.UNSUPPORTED)
+    /** Unknown until the first check, so the switch stays disabled rather than flashing on. */
+    @Volatile private var last: AIUnavailableReason? = AIUnavailableReason.UNSUPPORTED
 
     @Volatile private var isDownloading = false
 
-    override fun current(): AIConnectionState = last
+    override fun current(): AIUnavailableReason? = last
 
-    override suspend fun refresh(): AIConnectionState {
+    override suspend fun refresh(): AIUnavailableReason? {
         val status = runCatching { model.checkStatus() }.getOrDefault(FeatureStatus.UNAVAILABLE)
         if (status == FeatureStatus.DOWNLOADABLE) startDownload()
         return when (status) {
-            FeatureStatus.AVAILABLE -> AIConnectionState.DeviceAI(hasStandbyKey = false)
-            FeatureStatus.DOWNLOADABLE, FeatureStatus.DOWNLOADING ->
-                AIConnectionState.NotConnected(AIUnavailableReason.DOWNLOADING)
-            else -> AIConnectionState.NotConnected(AIUnavailableReason.UNSUPPORTED)
+            FeatureStatus.AVAILABLE -> null
+            FeatureStatus.DOWNLOADABLE, FeatureStatus.DOWNLOADING -> AIUnavailableReason.DOWNLOADING
+            else -> AIUnavailableReason.UNSUPPORTED
         }.also { last = it }
     }
 

@@ -47,6 +47,8 @@ enum AIUnavailableReason: Equatable {
     case unsupported
     case turnedOff
     case downloading
+    /// The device AI works, but the user turned the "기기 내장 AI 사용" switch off and has no key ("일기 앱 모드").
+    case switchedOff
 
     var message: String {
         switch self {
@@ -56,7 +58,50 @@ enum AIUnavailableReason: Equatable {
             return "Apple Intelligence가 꺼져 있어요. 내 API 키를 연결하면 조언·요약·원칙을 쓸 수 있어요."
         case .downloading:
             return "Apple Intelligence를 내려받는 중이에요. 내 API 키를 연결하면 바로 조언·요약·원칙을 쓸 수 있어요."
+        case .switchedOff:
+            return "기기 내장 AI가 꺼져 있어요. 켜거나 내 API 키를 연결하면 조언·요약·원칙을 쓸 수 있어요."
         }
+    }
+
+    /// The switch row subtitle while the device AI cannot be turned on (4.1a). Nil when the switch works.
+    var switchCaption: String? {
+        switch self {
+        case .unsupported: return "이 기기에서는 켤 수 없어요"
+        case .turnedOff: return "설정에서 Apple Intelligence를 켜면 쓸 수 있어요"
+        case .downloading: return "준비되면 켤 수 있어요"
+        case .switchedOff: return nil
+        }
+    }
+}
+
+/// The AI that writes keywords and cards, named in the "AI를 바꿀까요?" alert (4.5).
+enum AIChoice: Equatable {
+    case device
+    case key(AIProvider)
+
+    var displayName: String {
+        switch self {
+        case .device: return "Apple Intelligence"
+        case .key(let provider): return "\(provider.displayName) (내 API 키)"
+        }
+    }
+}
+
+/// A switch to another AI waiting for the "AI를 바꿀까요?" alert.
+struct AIChangeRequest: Equatable {
+    enum Change: Equatable {
+        case turnOnDevice
+        case turnOffDevice
+        /// A tested key of another provider. Saved only after [바꾸기].
+        case useKey(key: String, connection: AIKeyConnection)
+    }
+
+    let change: Change
+    let from: AIChoice
+    let to: AIChoice
+
+    var message: String {
+        "\(from.displayName)에서 \(to.displayName)로 바꿔요. 앞으로 쓰는 일기는 다른 AI가 키워드를 찾기 때문에 지금까지와 다르게 추출될 수 있어요. 이미 쓴 일기의 키워드와 원칙은 바뀌지 않아요."
     }
 }
 

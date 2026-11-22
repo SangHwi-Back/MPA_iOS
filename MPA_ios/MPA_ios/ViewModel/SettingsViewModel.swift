@@ -17,7 +17,16 @@ import UserNotifications
 final class SettingsViewModel {
 
     // AI
-    var aiConnection: AIConnectionState
+
+    /// Nil when the device AI can run. Re-read with `refreshDeviceAvailability()`.
+    private(set) var deviceUnavailableReason: AIUnavailableReason?
+    /// The "기기 내장 AI 사용" switch. Kept even while the device AI is unavailable (2).
+    private(set) var isOnDeviceEnabled: Bool
+    /// The saved key's connection, used or on standby.
+    private(set) var keyConnection: AIKeyConnection?
+    /// The provider rejected the saved key (expired or over quota).
+    private(set) var isKeyRejected = false
+
     var selectedProvider: AIProvider = .gemini {
         didSet {
             guard selectedProvider != oldValue else { return }
@@ -30,6 +39,9 @@ final class SettingsViewModel {
     var isEditingKey = false
     var isConsentPresented = false
     var isDisconnectConfirmPresented = false
+    var isTurnOffDeviceConfirmPresented = false
+    /// Shown as the "AI를 바꿀까요?" alert while non-nil.
+    var pendingAIChange: AIChangeRequest?
     private(set) var isTesting = false
     private(set) var isRetesting = false
     private(set) var testFailure: AIKeyTestFailure?
@@ -58,33 +70,128 @@ final class SettingsViewModel {
     var appVersion = "1.0.0"
 
     private let keyTester: any AIKeyTesting
-    private let deviceState: () -> AIConnectionState
+    private let deviceAvailability: () -> AIUnavailableReason?
     private let now: () -> Date
     private let keyStore: any AIKeyStore
+    private let settings: UserDefaults
     private var connectedKey: String?
+
+    private enum SettingsKey {
+        static let onDeviceEnabled = "onDeviceEnabled"
+        static let onDeviceDefaultApplied = "onDeviceDefaultApplied"
+    }
 
     init(
         keyTester: any AIKeyTesting = HTTPAIKeyTester(),
         keyStore: any AIKeyStore = KeychainAIKeyStore(),
-        deviceState: @escaping () -> AIConnectionState = SettingsViewModel.currentDeviceState,
+        settings: UserDefaults = .standard,
+        deviceAvailability: @escaping () -> AIUnavailableReason? = SettingsViewModel.currentDeviceAvailability,
         biometricLockTitle: String = SettingsViewModel.currentBiometricLockTitle(),
         now: @escaping () -> Date = Date.init
     ) {
         self.keyTester = keyTester
         self.keyStore = keyStore
-        self.deviceState = deviceState
+        self.settings = settings
+        self.deviceAvailability = deviceAvailability
         self.biometricLockTitle = biometricLockTitle
         self.now = now
+        self.deviceUnavailableReason = deviceAvailability()
+        self.isOnDeviceEnabled = settings.bool(forKey: SettingsKey.onDeviceEnabled)
         if let stored = keyStore.load() {
             self.connectedKey = stored.key
+            self.keyConnection = stored.connection
             self.consent = AIConsentRecord(
                 provider: stored.connection.provider,
                 grantedAt: stored.connection.consentGrantedAt
             )
-            self.aiConnection = .connected(stored.connection)
-        } else {
-            self.aiConnection = deviceState()
         }
+        applyOnDeviceDefault()
+    }
+
+    // MARK: - Active AI (2)
+
+    /// The AI actually in use, derived from the device, the switch and the saved key.
+    var aiConnection: AIConnectionState {
+        if isDeviceAIActive {
+            return .deviceAI(hasStandbyKey: keyConnection != nil)
+        }
+        if let keyConnection {
+            return isKeyRejected ? .keyError(keyConnection) : .connected(keyConnection)
+        }
+        return .notConnected(deviceUnavailableReason ?? .switchedOff)
+    }
+
+    var isDeviceAIAvailable: Bool { deviceUnavailableReason == nil }
+
+    private var isDeviceAIActive: Bool { isDeviceAIAvailable && isOnDeviceEnabled }
+
+    /// Device AI on with a saved key: the key is kept but not used (4.1b, 4.4 "대기 중").
+    var isKeyOnStandby: Bool { isDeviceAIActive && keyConnection != nil }
+
+    private var activeChoice: AIChoice? {
+        if isDeviceAIActive { return .device }
+        return keyConnection.map { .key($0.provider) }
+    }
+
+    /// Reads the device AI again. The first launch's default waits here while the model downloads (2).
+    func refreshDeviceAvailability() {
+        deviceUnavailableReason = deviceAvailability()
+        applyOnDeviceDefault()
+    }
+
+    /// First launch: on when the device AI can run, off when it cannot, and on as soon as a download finishes.
+    private func applyOnDeviceDefault() {
+        guard !settings.bool(forKey: SettingsKey.onDeviceDefaultApplied) else { return }
+        if deviceUnavailableReason == .downloading { return }
+        setOnDeviceEnabled(isDeviceAIAvailable)
+        settings.set(true, forKey: SettingsKey.onDeviceDefaultApplied)
+    }
+
+    private func setOnDeviceEnabled(_ isOn: Bool) {
+        isOnDeviceEnabled = isOn
+        settings.set(isOn, forKey: SettingsKey.onDeviceEnabled)
+    }
+
+    // MARK: - Device AI switch (4.1a)
+
+    /// The switch asks first whenever the AI in use would change.
+    func requestOnDeviceEnabled(_ isOn: Bool) {
+        guard isDeviceAIAvailable, isOn != isOnDeviceEnabled else { return }
+        if let keyConnection {
+            let key = AIChoice.key(keyConnection.provider)
+            pendingAIChange = isOn
+                ? AIChangeRequest(change: .turnOnDevice, from: key, to: .device)
+                : AIChangeRequest(change: .turnOffDevice, from: .device, to: key)
+        } else if isOn {
+            setOnDeviceEnabled(true)
+        } else {
+            isTurnOffDeviceConfirmPresented = true
+        }
+    }
+
+    /// "끄기" on "기기 내장 AI를 끌까요?": diary-only mode.
+    func confirmTurnOffDevice() {
+        isTurnOffDeviceConfirmPresented = false
+        setOnDeviceEnabled(false)
+    }
+
+    /// [바꾸기] on "AI를 바꿀까요?".
+    func confirmAIChange() {
+        guard let request = pendingAIChange else { return }
+        pendingAIChange = nil
+        switch request.change {
+        case .turnOnDevice:
+            setOnDeviceEnabled(true)
+        case .turnOffDevice:
+            setOnDeviceEnabled(false)
+        case .useKey(let key, let connection):
+            saveConnection(key: key, connection: connection)
+        }
+    }
+
+    /// [취소] leaves the switch where it was and does not save a new key.
+    func cancelAIChange() {
+        pendingAIChange = nil
     }
 
     // MARK: - Key input
@@ -98,16 +205,15 @@ final class SettingsViewModel {
     }
 
     var canTestConnection: Bool {
-        !trimmedKey.isEmpty && !hasKeyFormatError && !isTesting
+        !trimmedKey.isEmpty && !hasKeyFormatError && !isTesting && !isKeyInputLocked
     }
 
     var showsKeyInput: Bool {
-        switch aiConnection {
-        case .notConnected: return true
-        case .connected, .keyError: return isEditingKey
-        case .deviceAI: return false
-        }
+        keyConnection == nil || isEditingKey
     }
+
+    /// The device AI is in use, so a key cannot be entered until the switch is off (4.4).
+    var isKeyInputLocked: Bool { isDeviceAIActive }
 
     // MARK: - Connection
 
@@ -132,7 +238,7 @@ final class SettingsViewModel {
     }
 
     func beginKeyChange() {
-        if let provider = aiConnection.keyConnection?.provider {
+        if let provider = keyConnection?.provider {
             selectedProvider = provider
         }
         apiKeyInput = ""
@@ -145,7 +251,7 @@ final class SettingsViewModel {
     }
 
     func retestConnection() async {
-        guard let connection = aiConnection.keyConnection, let key = connectedKey, !isRetesting else { return }
+        guard let connection = keyConnection, let key = connectedKey, !isRetesting else { return }
         isRetesting = true
         defer { isRetesting = false }
         testFailure = nil
@@ -154,25 +260,26 @@ final class SettingsViewModel {
         case nil:
             var updated = connection
             updated.lastTestedAt = now()
-            aiConnection = .connected(updated)
+            keyConnection = updated
+            isKeyRejected = false
             try? keyStore.save(StoredAIKey(key: key, connection: updated))
         case .offline:
             testFailure = .offline
         case .invalidKey, .quotaExceeded:
-            aiConnection = .keyError(connection)
+            isKeyRejected = true
         }
     }
 
     /// The provider rejected the key while writing AI text; cards and this screen show the key error.
     func markKeyRejected() {
-        if case .connected(let connection) = aiConnection {
-            aiConnection = .keyError(connection)
+        if case .connected = aiConnection {
+            isKeyRejected = true
         }
     }
 
     /// KeyError still routes to the key so a card opened again can find out the key works now.
     var aiRoute: AIRoute {
-        guard let connection = aiConnection.keyConnection, let key = connectedKey else { return .device }
+        guard !isDeviceAIActive, let connection = keyConnection, let key = connectedKey else { return .device }
         return .apiKey(connection.provider.chatClient(key: key), connection.provider.engine)
     }
 
@@ -183,11 +290,12 @@ final class SettingsViewModel {
     func disconnect() {
         keyStore.delete()
         connectedKey = nil
+        keyConnection = nil
+        isKeyRejected = false
         consent = nil
         apiKeyInput = ""
         isEditingKey = false
         testFailure = nil
-        aiConnection = deviceState()
     }
 
     private func runKeyTest() async {
@@ -210,10 +318,25 @@ final class SettingsViewModel {
             lastTestedAt: now(),
             consentGrantedAt: grantedAt
         )
+        // Another provider's key changes the AI in use, so it waits for the alert (4.5).
+        if let current = activeChoice, current != .key(provider) {
+            pendingAIChange = AIChangeRequest(
+                change: .useKey(key: key, connection: connection),
+                from: current,
+                to: .key(provider)
+            )
+            return
+        }
+        saveConnection(key: key, connection: connection)
+    }
+
+    private func saveConnection(key: String, connection: AIKeyConnection) {
         // A failed save still connects for this launch.
         try? keyStore.save(StoredAIKey(key: key, connection: connection))
         connectedKey = key
-        aiConnection = .connected(connection)
+        keyConnection = connection
+        isKeyRejected = false
+        consent = AIConsentRecord(provider: connection.provider, grantedAt: connection.consentGrantedAt)
         apiKeyInput = ""
         isEditingKey = false
     }
@@ -243,18 +366,13 @@ final class SettingsViewModel {
         return "\(key.prefix(4))••••••\(key.suffix(3))"
     }
 
-    nonisolated static func currentDeviceState() -> AIConnectionState {
+    nonisolated static func currentDeviceAvailability() -> AIUnavailableReason? {
         switch SystemLanguageModel.default.availability {
-        case .available:
-            return .deviceAI(hasStandbyKey: false)
-        case .unavailable(.deviceNotEligible):
-            return .notConnected(.unsupported)
-        case .unavailable(.appleIntelligenceNotEnabled):
-            return .notConnected(.turnedOff)
-        case .unavailable(.modelNotReady):
-            return .notConnected(.downloading)
-        case .unavailable:
-            return .notConnected(.unsupported)
+        case .available: return nil
+        case .unavailable(.deviceNotEligible): return .unsupported
+        case .unavailable(.appleIntelligenceNotEnabled): return .turnedOff
+        case .unavailable(.modelNotReady): return .downloading
+        case .unavailable: return .unsupported
         }
     }
 

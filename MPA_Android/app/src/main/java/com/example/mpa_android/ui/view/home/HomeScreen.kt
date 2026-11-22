@@ -154,7 +154,7 @@ fun HomeScreen(
                 scrollBehavior = { TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState()) },
                 leadingSection = {},
                 trailingSection = {
-                    AnimatedVisibility(visible = !isAIAvailable, enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
+                    AnimatedVisibility(visible = state.aiStatus.showsWarning, enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
                         HomeWarningButton { viewModel.setAlertPresented(true) }
                     }
                 },
@@ -294,7 +294,7 @@ private fun HomeContent(
 private fun HomePreviewHeader(state: HomeUiState) {
     Column {
         Row(Modifier.fillMaxWidth().height(56.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            if (!state.aiStatus.isAvailable) HomeWarningButton {}
+            if (state.aiStatus.showsWarning) HomeWarningButton {}
         }
         Text(
             text = state.greeting,

@@ -42,7 +42,7 @@ class SettingsViewModelTest {
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
-        viewModel = SettingsViewModel({ _, _ -> testResult }, { deviceDefault }, store)
+        viewModel = SettingsViewModel({ _, _ -> testResult }, { AIUnavailableReason.UNSUPPORTED }, store)
     }
 
     @After
@@ -203,7 +203,7 @@ class SettingsViewModelTest {
         val connection = AIKeyConnection(AIProvider.OPENAI, "sk-a••••••xyz", 500, 400)
         val restored = SettingsViewModel(
             { _, _ -> null },
-            { deviceDefault },
+            { AIUnavailableReason.UNSUPPORTED },
             InMemoryAIKeyStore(StoredAIKey("sk-abcdefxyz", connection)),
         )
 
@@ -243,7 +243,7 @@ class SettingsViewModelTest {
         val rejections = AIKeyRejections()
         val restored = SettingsViewModel(
             { _, _ -> null },
-            { deviceDefault },
+            { AIUnavailableReason.UNSUPPORTED },
             InMemoryAIKeyStore(StoredAIKey("sk-abcdefxyz", AIKeyConnection(AIProvider.OPENAI, "m", 1, 1))),
             rejections,
         )

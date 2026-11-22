@@ -22,7 +22,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.mpa_android.data.ai.AIKeyRejections
 import com.example.mpa_android.data.ai.InMemoryAIKeyStore
+import com.example.mpa_android.data.ai.InMemoryOnDeviceAIPreferences
+import com.example.mpa_android.data.ai.StoredAIKey
 import com.example.mpa_android.R
 import com.example.mpa_android.TopAppBarModel
 import com.example.mpa_android.model.AIConnectionState
@@ -140,7 +143,7 @@ private fun SettingsContent(
             subtitle = "앱을 열 때마다 확인",
             onClick = { actions.onBiometricLockChange(!state.biometricLockEnabled) },
         ) {
-            BiometricSwitch(state.biometricLockEnabled, actions.onBiometricLockChange)
+            SettingsSwitch(state.biometricLockEnabled, actions.onBiometricLockChange)
         }
         SettingsRow(
             iconRes = R.drawable.ic_settings_data,
@@ -183,7 +186,8 @@ private fun SettingsContent(
 }
 
 private fun connectionValue(state: AIConnectionState): String = when (state) {
-    is AIConnectionState.NotConnected -> "연결 안 됨"
+    is AIConnectionState.NotConnected ->
+        if (state.reason == AIUnavailableReason.SWITCHED_OFF) "꺼짐" else "연결 안 됨"
     is AIConnectionState.DeviceAI -> "기기 내장 AI (Gemini Nano)"
     is AIConnectionState.Connected -> "${state.connection.provider.displayName} (내 키)"
     is AIConnectionState.KeyError -> "${state.connection.provider.displayName} (내 키)"
@@ -245,10 +249,11 @@ private fun SettingsRow(
 }
 
 @Composable
-private fun BiometricSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+internal fun SettingsSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boolean = true) {
     Switch(
         checked = checked,
         onCheckedChange = onCheckedChange,
+        enabled = enabled,
         thumbContent = if (checked) {
             {
                 Icon(
@@ -274,11 +279,21 @@ private fun BiometricSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit
 
 // ─── Preview ───
 
-internal fun previewSettingsViewModel(state: AIConnectionState) =
-    SettingsViewModel({ _, _ -> null }, { state }, InMemoryAIKeyStore())
-
-internal val PreviewNotConnected =
-    AIConnectionState.NotConnected(AIUnavailableReason.UNSUPPORTED)
+/** [deviceUnavailable] null means Gemini Nano can run. [onDeviceEnabled] null leaves the first-launch default to run. */
+internal fun previewSettingsViewModel(
+    deviceUnavailable: AIUnavailableReason?,
+    onDeviceEnabled: Boolean? = null,
+    connection: AIKeyConnection? = null,
+) = SettingsViewModel(
+    { _, _ -> null },
+    { deviceUnavailable },
+    InMemoryAIKeyStore(connection?.let { StoredAIKey("AIzaSyPreview3f9", it) }),
+    AIKeyRejections(),
+    InMemoryOnDeviceAIPreferences(
+        isEnabled = onDeviceEnabled ?: false,
+        isDefaultApplied = onDeviceEnabled != null,
+    ),
+)
 
 // Consent time is 2026-10-30 noon in KST, so the date reads the same in nearby zones.
 internal val PreviewKeyConnection = AIKeyConnection(
@@ -291,7 +306,7 @@ internal val PreviewKeyConnection = AIKeyConnection(
 @Preview(name = "settings", showBackground = true, widthDp = 412, heightDp = 915)
 @Composable
 private fun SettingsPreview() {
-    val viewModel = remember { previewSettingsViewModel(AIConnectionState.DeviceAI(false)) }
+    val viewModel = remember { previewSettingsViewModel(deviceUnavailable = null, onDeviceEnabled = true) }
     SettingsScreen(
         viewModel = viewModel,
         journals = emptyList(),

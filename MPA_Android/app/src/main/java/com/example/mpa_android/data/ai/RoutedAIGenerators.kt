@@ -4,6 +4,8 @@
 package com.example.mpa_android.data.ai
 
 import com.android.identity.util.UUID
+import com.example.mpa_android.model.AIDeviceStateProvider
+import com.example.mpa_android.model.AIUnavailableReason
 import com.example.mpa_android.model.AIEngine
 import com.example.mpa_android.model.AIText
 import com.example.mpa_android.model.HomeAIGenerator
@@ -44,12 +46,16 @@ fun interface AIRouteProvider {
 /**
  * Reads the stored key on every request, so connecting, changing or disconnecting in Settings applies at once.
  * A key in keyError still routes to the provider, so a card that is opened again can find out the key works now.
+ * While Gemini Nano is on and available, a saved key waits unused (settings 2).
  */
 class KeyStoreAIRouteProvider @Inject constructor(
     private val keyStore: AIKeyStore,
     private val client: OkHttpClient,
+    private val deviceState: AIDeviceStateProvider = AIDeviceStateProvider { AIUnavailableReason.UNSUPPORTED },
+    private val onDevice: OnDeviceAIPreferences = InMemoryOnDeviceAIPreferences(),
 ) : AIRouteProvider {
     override fun current(): AIRoute {
+        if (onDevice.isEnabled && deviceState.current() == null) return AIRoute.Device
         val stored = keyStore.load() ?: return AIRoute.Device
         val provider = stored.connection.provider
         return AIRoute.ApiKey(provider.chatClient(stored.key, client), provider.engine)

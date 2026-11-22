@@ -5,6 +5,8 @@ import com.example.mpa_android.data.ai.AIKeyStore
 import com.example.mpa_android.data.ai.GeminiNanoDeviceStateProvider
 import com.example.mpa_android.data.ai.HttpAIKeyTester
 import com.example.mpa_android.data.ai.KeystoreAIKeyStore
+import com.example.mpa_android.data.ai.OnDeviceAIPreferences
+import com.example.mpa_android.data.ai.SharedPreferencesOnDeviceAIPreferences
 import com.example.mpa_android.model.AIDeviceStateProvider
 import com.example.mpa_android.model.AIKeyTester
 import dagger.Module
@@ -39,6 +41,13 @@ object SettingsModule {
     @Provides
     @Singleton
     fun provideGenerativeModel(): GenerativeModel = Generation.getClient()
+
+    @Provides
+    @Singleton
+    fun provideOnDeviceAIPreferences(@ApplicationContext context: Context): OnDeviceAIPreferences =
+        SharedPreferencesOnDeviceAIPreferences(
+            context.getSharedPreferences(SharedPreferencesOnDeviceAIPreferences.PREFERENCES_NAME, Context.MODE_PRIVATE),
+        )
 
     @Provides
     fun provideAIDeviceStateProvider(provider: GeminiNanoDeviceStateProvider): AIDeviceStateProvider = provider

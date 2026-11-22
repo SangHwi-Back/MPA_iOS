@@ -215,6 +215,7 @@ private struct SettingsListContent: View {
 
     private var connectionValue: String {
         switch viewModel.aiConnection {
+        case .notConnected(.switchedOff): return "꺼짐"
         case .notConnected: return "연결 안 됨"
         case .deviceAI: return "기기 내장 AI"
         case .connected(let connection), .keyError(let connection):
@@ -223,7 +224,7 @@ private struct SettingsListContent: View {
     }
 
     private var connectionValueColor: Color {
-        if case .notConnected = viewModel.aiConnection { return Color.WARNING_TEXT }
+        if case .notConnected(let reason) = viewModel.aiConnection, reason != .switchedOff { return Color.WARNING_TEXT }
         return Color.TEXT_SECONDARY
     }
 }
@@ -368,14 +369,23 @@ struct SettingsFootnote: View {
 
 #if DEBUG
 extension SettingsViewModel {
+    /// `deviceUnavailable` nil means the device AI can run, and the switch starts on.
     static func preview(
-        state: AIConnectionState,
+        deviceUnavailable: AIUnavailableReason?,
+        isOnDeviceEnabled: Bool? = nil,
+        connection: AIKeyConnection? = nil,
         key: String = ""
     ) -> SettingsViewModel {
+        let settings = UserDefaults(suiteName: "preview.\(UUID().uuidString)") ?? .standard
+        if let isOnDeviceEnabled {
+            settings.set(isOnDeviceEnabled, forKey: "onDeviceEnabled")
+            settings.set(true, forKey: "onDeviceDefaultApplied")
+        }
         let viewModel = SettingsViewModel(
             keyTester: StubAIKeyTester(),
-            keyStore: InMemoryAIKeyStore(),
-            deviceState: { state },
+            keyStore: InMemoryAIKeyStore(stored: connection.map { StoredAIKey(key: "AIzaSyPreview3f9", connection: $0) }),
+            settings: settings,
+            deviceAvailability: { deviceUnavailable },
             biometricLockTitle: "Face ID로 잠금"
         )
         viewModel.apiKeyInput = key
@@ -404,17 +414,13 @@ private struct SettingsDetailPreview: View {
 private let previewKey = "AIzaSyD00000000"
 
 #Preview("settings") {
-    SettingsView(viewModel: SettingsViewModel.preview(
-        state: AIConnectionState.deviceAI(
-            hasStandbyKey: false
-        )
-    ))
-    .environment(JournalViewModel(repository: InMemoryJournalRepository(journals: Journal.homeSamples)))
+    SettingsView(viewModel: SettingsViewModel.preview(deviceUnavailable: nil))
+        .environment(JournalViewModel(repository: InMemoryJournalRepository(journals: Journal.homeSamples)))
 }
 
 #Preview("aiConnectionDetail") {
     SettingsDetailPreview(viewModel: SettingsViewModel.preview(
-        state: AIConnectionState.notConnected(AIUnavailableReason.unsupported),
+        deviceUnavailable: .unsupported,
         key: previewKey
     ))
 }
@@ -429,14 +435,36 @@ private let previewKey = "AIzaSyD00000000"
 
 #Preview("afterConfirm") {
     SettingsDetailPreview(viewModel: SettingsViewModel.preview(
-        state: AIConnectionState.connected(SettingsViewModel.previewConnection)
+        deviceUnavailable: nil,
+        isOnDeviceEnabled: false,
+        connection: SettingsViewModel.previewConnection
     ))
 }
 
-#Preview("tablet-settings", traits: .fixedLayout(width: 1194, height: 834)) {
-    SettingsView(viewModel: SettingsViewModel.preview(
-        state: AIConnectionState.notConnected(AIUnavailableReason.unsupported)
+#Preview("confirmAIChange") {
+    let viewModel = SettingsViewModel.preview(
+        deviceUnavailable: nil,
+        isOnDeviceEnabled: false,
+        connection: SettingsViewModel.previewConnection
+    )
+    viewModel.requestOnDeviceEnabled(true)
+    return SettingsDetailPreview(viewModel: viewModel)
+}
+
+#Preview("afterEnableDeviceAIButCloudAIKeyAlsoExist") {
+    SettingsDetailPreview(viewModel: SettingsViewModel.preview(
+        deviceUnavailable: nil,
+        isOnDeviceEnabled: true,
+        connection: SettingsViewModel.previewConnection
     ))
-    .environment(\.horizontalSizeClass, .regular)
-    .environment(JournalViewModel(repository: InMemoryJournalRepository(journals: Journal.homeSamples)))
+}
+
+#Preview("deviceAIOff") {
+    SettingsDetailPreview(viewModel: SettingsViewModel.preview(deviceUnavailable: nil, isOnDeviceEnabled: false))
+}
+
+#Preview("tablet-settings", traits: .fixedLayout(width: 1194, height: 834)) {
+    SettingsView(viewModel: SettingsViewModel.preview(deviceUnavailable: .unsupported))
+        .environment(\.horizontalSizeClass, .regular)
+        .environment(JournalViewModel(repository: InMemoryJournalRepository(journals: Journal.homeSamples)))
 }
