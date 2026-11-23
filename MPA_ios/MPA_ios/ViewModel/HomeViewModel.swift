@@ -64,7 +64,7 @@ final class HomeViewModel {
         repository: any JournalRepository,
         aiStatus: HomeAIStatus = .available(.appleIntelligence),
         now: Date = .now,
-        generator: any HomeAIGenerating = StubHomeAIGenerator(),
+        keywordGenerator: any HomeAIGenerating = StubHomeAIGenerator(),
         advice: AIText? = nil,
         writingPrompt: String? = nil,
         weeklySummary: AIText? = nil,
@@ -76,7 +76,7 @@ final class HomeViewModel {
         self.knownEntryIDs = repository.journals.map(\.id)
         self.aiStatus = aiStatus
         self.now = now
-        self.generator = generator
+        self.generator = keywordGenerator
         self.calendar = calendar
         self.advicePhase = advice.map(HomeAIPhase.loaded) ?? .idle
         self.writingPrompt = writingPrompt

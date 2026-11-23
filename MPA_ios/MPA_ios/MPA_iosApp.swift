@@ -19,13 +19,10 @@ struct MPA_iosApp: App {
     private let journalCommentGenerator: any JournalCommentGenerating
 
     init() {
-        let context = Persistence.shared.container.mainContext
-        let journalRepository = SwiftDataJournalRepository(context: context)
+        let journalRepository = SwiftDataJournalRepository(context: Persistence.shared.container.mainContext)
         let settingsViewModel = SettingsViewModel()
         let routing = settingsViewModel.aiRouting
-        let homeGenerator = RoutedHomeAIGenerator(routing: routing) { [journalRepository] ids in
-            ids.compactMap { id in journalRepository.journals.first { $0.id == id }.map(AIJournalSource.init) }
-        }
+        
         _settingsViewModel = State(initialValue: settingsViewModel)
         _journalViewModel = State(initialValue: JournalViewModel(
             repository: journalRepository,
@@ -34,7 +31,16 @@ struct MPA_iosApp: App {
                 device: FoundationModelsJournalKeywordGenerator()
             )
         ))
-        _homeViewModel = State(initialValue: HomeViewModel(repository: journalRepository, generator: homeGenerator))
+        _homeViewModel = State(initialValue: HomeViewModel(
+            repository: journalRepository,
+            keywordGenerator: RoutedHomeAIGenerator(
+                routing: routing
+            ) { [journalRepository] ids in
+                ids.compactMap { id in
+                    journalRepository.journals.first { $0.id == id }.map(AIJournalSource.init)
+                }
+            }
+        ))
         journalCommentGenerator = RoutedJournalCommentGenerator(routing: routing)
     }
     

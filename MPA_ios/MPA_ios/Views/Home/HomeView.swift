@@ -217,7 +217,7 @@ private func homePreviewModel(
         repository: InMemoryJournalRepository(journals: entries),
         aiStatus: status,
         now: homePreviewDate(),
-        generator: generator,
+        keywordGenerator: generator,
         isAlertPresented: isAlertPresented
     )
     guard status.isAvailable, !entries.isEmpty else { return model }
@@ -228,7 +228,7 @@ private func homePreviewModel(
         repository: InMemoryJournalRepository(journals: entries),
         aiStatus: status,
         now: homePreviewDate(),
-        generator: generator,
+        keywordGenerator: generator,
         advice: AIText(
             text: entries.count < 3 ? HomeSamples.shortAdvice : HomeSamples.advice,
             engine: status.engine ?? .appleIntelligence,
