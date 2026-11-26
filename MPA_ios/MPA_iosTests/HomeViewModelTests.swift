@@ -82,7 +82,7 @@ final class HomeViewModelTests: XCTestCase {
             homeJournal(oct(29), keywords: [("휴식", 0.9)]),
         ]
 
-        let principles = HomeViewModel.principles(in: entries)
+        let principles = entries.principles()
 
         XCTAssertEqual(principles.map(\.name), ["경청", "휴식"])
         XCTAssertEqual(principles[0].count, 2)
@@ -93,7 +93,7 @@ final class HomeViewModelTests: XCTestCase {
     func testRelatedEntriesAreTopThreeByInfluence() {
         let entries = (1...4).map { index in homeJournal(oct(20 + index), keywords: [("경청", Double(index))]) }
 
-        let related = HomeViewModel.principles(in: entries).first?.related ?? []
+        let related = entries.principles().first?.related ?? []
 
         XCTAssertEqual(related.map(\.day), [oct(24), oct(23), oct(22)])
     }

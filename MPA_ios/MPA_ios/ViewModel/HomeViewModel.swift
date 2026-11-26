@@ -58,7 +58,7 @@ final class HomeViewModel {
     @ObservationIgnored private var knownEntryIDs: [UUID]
     @ObservationIgnored private let repository: any JournalRepository
     private let generator: any HomeAIGenerating
-    private let calendar: Calendar
+    let calendar: Calendar
 
     init(
         repository: any JournalRepository,

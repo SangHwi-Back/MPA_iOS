@@ -1,6 +1,4 @@
 //
-//  [NO AC] Spec: specs/home/SCREEN_SPEC.md
-//
 //  HomeSidebarView.swift
 //  MPA_ios
 //
@@ -18,26 +16,24 @@ import SwiftUI
  - `토글` : `home.drawer.calendarToggle` 를 가진 Button 뷰.
  - `캘린더` : 토글에 의해 바뀌는 상태. `home.drawer.calendar.month`, `home.drawer.calendar.prev`, `home.drawer.calendar.next` 가 존재한다.
  - `리스트` : 토글에 의해 바뀌는 상태. `home.drawer.seeAll` 이 존재하고 상황에 따라 `home.drawer.item.` 로 시작하는 식별자를 확인할 수 있다.
-   - `home.drawer.item.[1번 부터 시작하는 번호]`
+ - `home.drawer.item.[1번 부터 시작하는 번호]`
  ## 테스트할 요소
- - 토글 버튼을 눌렀을 때 캘린더 상태와 리스트 상태가 번갈아 바뀌는지 확인한다.
+ - 공통: `home.drawer.calendarToggle` 을 누르면 `home.drawer.calendar.month` 가 보이고 `home.drawer.seeAll` 은 없다. 다시 `home.drawer.calendarToggle` 누르면 `home.drawer.seeAll` 이 보이고 `home.drawer.calendar.month` 는 없다
  ## 제외
  - 없음
  */
 
 struct HomeSidebarView: View {
-    @Environment(JournalViewModel.self) private var viewModel
+    @Environment(HomeViewModel.self) private var viewModel
     
-    let today: Date
-    let onOpen: (Journal) -> Void
-    let onSeeAll: () -> Void
-
+    let today: Date,
+        onOpen: (Journal) -> Void,
+        onSeeAll: () -> Void
+    
     @State private var isCalendarMode: Bool
     @State private var displayedMonth: Date
     @State private var selectedDay: Date
-
-    private let calendar = Calendar.current
-
+    
     init(
         today: Date,
         isCalendarMode: Bool = false,
@@ -83,9 +79,9 @@ struct HomeSidebarView: View {
         }
         .toolbar(removing: .sidebarToggle)
     }
-
+    
     // MARK: Recent
-
+    
     @ViewBuilder
     private var recentContent: some View {
         HomeSectionHeader(
@@ -112,18 +108,18 @@ struct HomeSidebarView: View {
             ScrollView {
                 ForEach(Array(viewModel.entries.enumerated()), id: \.element.id) { index, entry in
                     Button { onOpen(entry) } label: {
-                        HomeRecentRow(entry: entry, isHighlighted: calendar.isDate(entry.day, inSameDayAs: today))
+                        HomeRecentRow(entry: entry, isHighlighted: viewModel.calendar.isDate(entry.day, inSameDayAs: today))
                     }
                     .buttonStyle(.plain)
-                    .padding(.horizontal, calendar.isDate(entry.day, inSameDayAs: today) ? 0 : 8)
+                    .padding(.horizontal, viewModel.calendar.isDate(entry.day, inSameDayAs: today) ? 0 : 8)
                     .accessibilityIdentifier(AccessibilityID.Home.drawerItem(index + 1))
                 }
             }
         }
     }
-
+    
     // MARK: Calendar
-
+    
     @ViewBuilder
     private var calendarContent: some View {
         HStack {
@@ -142,9 +138,9 @@ struct HomeSidebarView: View {
                 .accessibilityIdentifier(AccessibilityID.Home.drawerCalendarNext)
         }
         .foregroundStyle(Color.BRAND_PRIMARY)
-
+        
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 6) {
-            ForEach(["일", "월", "화", "수", "목", "금", "토"], id: \.self) { name in
+            ForEach(Calendar.current.shortWeekdaySymbols, id: \.self) { name in
                 Text(name)
                     .font(.system(size: 13))
                     .foregroundStyle(Color.TEXT_SECONDARY)
@@ -152,13 +148,13 @@ struct HomeSidebarView: View {
             }
             ForEach(Array(grid.enumerated()), id: \.offset) { _, date in
                 if let date {
-                    dayCell(date)
+                    HomeCalendarDayCell(selectedDay: $selectedDay, date: date)
                 } else {
                     Color.clear.frame(height: 44)
                 }
             }
         }
-
+        
         Text(HomeViewModel.dateLine(selectedDay))
             .font(.system(size: 14, weight: .semibold))
             .foregroundStyle(Color.TEXT_SECONDARY)
@@ -177,42 +173,18 @@ struct HomeSidebarView: View {
             }
         }
     }
-
-    private func dayCell(_ date: Date) -> some View {
-        let isSelected = calendar.isDate(date, inSameDayAs: selectedDay)
-        let isToday = calendar.isDate(date, inSameDayAs: today)
-        let hasEntry = viewModel.entries.contains { calendar.isDate($0.day, inSameDayAs: date) }
-        let isFuture = date > today
-        return Button {
-            selectedDay = date
-        } label: {
-            VStack(spacing: 2) {
-                Text("\(calendar.component(.day, from: date))")
-                    .font(.system(size: 17, weight: isSelected || isToday ? .bold : .regular))
-                Circle()
-                    .fill(hasEntry ? (isSelected ? Color.BRAND_ON_PRIMARY : Color.BRAND_PRIMARY) : .clear)
-                    .frame(width: 5, height: 5)
-            }
-            .foregroundStyle(isSelected ? Color.BRAND_ON_PRIMARY : (isFuture ? Color.TEXT_TERTIARY : (isToday ? Color.BRAND_PRIMARY : Color.TEXT_PRIMARY)))
-            .frame(width: 44, height: 44)
-            .background { if isSelected { Circle().fill(Color.BRAND_PRIMARY) } }
-            .overlay { if isToday && !isSelected { Circle().stroke(Color.BRAND_PRIMARY, lineWidth: 1.5) } }
-        }
-        .buttonStyle(.plain)
-        .disabled(isFuture)
-        .accessibilityIdentifier(AccessibilityID.Home.drawerCalendarDay(date))
-    }
-
+    
     private func selectedDayRow(_ entry: Journal) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HomeRecentRow(entry: entry)
             let keywords = entry.visibleKeywords.prefix(Journal.maxKeywordsInList)
             if !keywords.isEmpty {
+                let principles = viewModel.entries.principles()
                 HStack(spacing: 8) {
                     ForEach(Array(keywords), id: \.name) { keyword in
                         HStack(spacing: 6) {
                             Circle()
-                                .fill(homePrincipleColor(stage: viewModel.keywordStages[keyword.name] ?? 0))
+                                .fill(homePrincipleColor(stage: principles.first(where: {$0.name == keyword.name})?.count ?? 0))
                                 .frame(width: 8, height: 8)
                             Text(keyword.name)
                                 .font(.system(size: 14))
@@ -231,38 +203,38 @@ struct HomeSidebarView: View {
         .background(Color.SURFACE, in: .rect(cornerRadius: 20, style: .continuous))
         .overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.HAIRLINE, lineWidth: 1) }
     }
-
+    
     // MARK: Helpers
-
+    
     private var dayEntries: [Journal] {
-        viewModel.entries.filter { calendar.isDate($0.day, inSameDayAs: selectedDay) }
+        viewModel.entries.filter { viewModel.calendar.isDate($0.day, inSameDayAs: selectedDay) }
     }
-
+    
     private var grid: [Date?] {
-        let leading = (calendar.component(.weekday, from: displayedMonth) - 1 + 7) % 7
-        let count = calendar.range(of: .day, in: .month, for: displayedMonth)?.count ?? 30
+        let leading = (viewModel.calendar.component(.weekday, from: displayedMonth) - 1 + 7) % 7
+        let count = viewModel.calendar.range(of: .day, in: .month, for: displayedMonth)?.count ?? 30
         var cells: [Date?] = Array(repeating: nil, count: leading)
         for offset in 0..<count {
-            cells.append(calendar.date(byAdding: .day, value: offset, to: displayedMonth))
+            cells.append(viewModel.calendar.date(byAdding: .day, value: offset, to: displayedMonth))
         }
-        while cells.count % 7 != 0 { cells.append(nil) }
+        cells.append(contentsOf: Array(repeating: nil, count: cells.count % 7))
         return cells
     }
-
+    
     private var canGoBack: Bool {
         guard let first = viewModel.entries.map(\.day).min() else { return false }
-        return displayedMonth > calendar.startOfMonth(for: first)
+        return displayedMonth > viewModel.calendar.startOfMonth(for: first)
     }
-
-    private var canGoForward: Bool { displayedMonth < calendar.startOfMonth(for: today) }
-
+    
+    private var canGoForward: Bool { displayedMonth < viewModel.calendar.startOfMonth(for: today) }
+    
     private func shiftMonth(_ delta: Int) {
-        if let month = calendar.date(byAdding: .month, value: delta, to: displayedMonth) {
+        if let month = viewModel.calendar.date(byAdding: .month, value: delta, to: displayedMonth) {
             displayedMonth = month
         }
     }
-
+    
     private func monthTitle(_ date: Date) -> String {
-        "\(calendar.component(.year, from: date))년 \(calendar.component(.month, from: date))월"
+        "\(viewModel.calendar.component(.year, from: date))년 \(viewModel.calendar.component(.month, from: date))월"
     }
 }

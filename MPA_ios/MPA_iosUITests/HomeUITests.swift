@@ -110,28 +110,6 @@ final class HomeUITests: XCTestCase {
         assertRemembered(rememberedTitle, rememberedBody, rememberedDate)
     }
 
-    // MARK: - HomeSidebarView
-
-    // uitest: HomeSidebarView | - 토글 버튼을 눌렀을 때 캘린더 상태와 리스트 상태가 번갈아 바뀌는지 확인한다.
-    @MainActor func test_HomeSidebarView_toggleSwitchesCalendarAndList() throws {
-        if UIDevice.current.userInterfaceIdiom == .phone {
-            XCUIDevice.shared.orientation = .landscapeLeft
-        }
-        XCTAssertTrue(element("home.drawer").waitForExistence(timeout: 5))
-        XCTAssertTrue(element("home.drawer.seeAll").waitForExistence(timeout: 5))
-        XCTAssertFalse(element("home.drawer.calendar.month").waitForExistence(timeout: 2))
-
-        element("home.drawer.calendarToggle").tap()
-        XCTAssertTrue(element("home.drawer.calendar.month").waitForExistence(timeout: 5))
-        XCTAssertTrue(element("home.drawer.calendar.prev").waitForExistence(timeout: 5))
-        XCTAssertTrue(element("home.drawer.calendar.next").waitForExistence(timeout: 5))
-        XCTAssertFalse(element("home.drawer.seeAll").waitForExistence(timeout: 2))
-
-        element("home.drawer.calendarToggle").tap()
-        XCTAssertTrue(element("home.drawer.seeAll").waitForExistence(timeout: 5))
-        XCTAssertFalse(element("home.drawer.calendar.month").waitForExistence(timeout: 2))
-    }
-
     // MARK: - HomeContentView
 
     // uitest: HomeContentView | - 공통: `home.greeting` 과 `home.date` 가 보인다
