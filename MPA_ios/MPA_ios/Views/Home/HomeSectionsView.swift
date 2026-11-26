@@ -907,17 +907,18 @@ struct HomeRecentSection: View {
 
 /// Date block + title + 2-line body + thumbnail. No keyword chips (3.13).
 struct HomeRecentRow: View {
+    @Environment(HomeViewModel.self) private var viewModel
+    
     let entry: Journal
     var isHighlighted = false
-
+    
     var body: some View {
-        let calendar = Calendar.current
         HStack(alignment: .top, spacing: 16) {
             VStack(spacing: 2) {
-                Text("\(calendar.component(.day, from: entry.day))")
+                Text("\(viewModel.calendar.component(.day, from: entry.day))")
                     .font(.system(size: 30, weight: .bold, design: .serif))
                     .foregroundStyle(Color.TEXT_PRIMARY)
-                Text(["일", "월", "화", "수", "목", "금", "토"][calendar.component(.weekday, from: entry.day) - 1])
+                Text(viewModel.calendar.shortWeekdaySymbols[viewModel.calendar.component(.weekday, from: entry.day) - 1])
                     .font(.system(size: 13))
                     .foregroundStyle(Color.TEXT_SECONDARY)
             }
