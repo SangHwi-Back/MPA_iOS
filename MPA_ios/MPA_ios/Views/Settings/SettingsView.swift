@@ -192,10 +192,6 @@ private struct SettingsListContent: View {
     private var helpSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             SettingsSection(title: "도움말", isRegular: isRegular) {
-                SettingsRow(tile: tile("settings_tile_help"), title: "도움이 필요할 때", action: {}) {
-                    SettingsChevron()
-                }
-                SettingsRowDivider(isRegular: isRegular)
                 SettingsRow(tile: tile("settings_tile_about"), title: "앱 정보", action: {}) {
                     SettingsRowValue(text: viewModel.appVersion)
                     if isRegular {
@@ -203,6 +199,9 @@ private struct SettingsListContent: View {
                     }
                 }
             }
+
+            SettingsFootnote("도움이 필요할 때는 App Store 혹은 Play Store 에 댓글을 남겨주시기 바랍니다.")
+                .padding(.top, isRegular ? 12 : 0)
 
             SettingsFootnote("AI가 만든 조언과 요약은 전문적인 상담이나 의료 조언을 대신하지 않아요.")
                 .padding(.top, isRegular ? 12 : 0)
@@ -413,17 +412,21 @@ private struct SettingsDetailPreview: View {
 
 private let previewKey = "AIzaSyD00000000"
 
+#if DEBUG
 #Preview("settings") {
     SettingsView(viewModel: SettingsViewModel.preview(deviceUnavailable: nil))
         .environment(JournalViewModel(repository: InMemoryJournalRepository(journals: Journal.homeSamples)))
 }
+#endif
 
+#if DEBUG
 #Preview("aiConnectionDetail") {
     SettingsDetailPreview(viewModel: SettingsViewModel.preview(
         deviceUnavailable: .unsupported,
         key: previewKey
     ))
 }
+#endif
 
 #Preview("beforeConfirm") {
     SettingsAIConsentSheet(
@@ -433,6 +436,7 @@ private let previewKey = "AIzaSyD00000000"
     )
 }
 
+#if DEBUG
 #Preview("afterConfirm") {
     SettingsDetailPreview(viewModel: SettingsViewModel.preview(
         deviceUnavailable: nil,
@@ -440,7 +444,9 @@ private let previewKey = "AIzaSyD00000000"
         connection: SettingsViewModel.previewConnection
     ))
 }
+#endif
 
+#if DEBUG
 #Preview("confirmAIChange") {
     let viewModel = SettingsViewModel.preview(
         deviceUnavailable: nil,
@@ -450,7 +456,9 @@ private let previewKey = "AIzaSyD00000000"
     viewModel.requestOnDeviceEnabled(true)
     return SettingsDetailPreview(viewModel: viewModel)
 }
+#endif
 
+#if DEBUG
 #Preview("afterEnableDeviceAIButCloudAIKeyAlsoExist") {
     SettingsDetailPreview(viewModel: SettingsViewModel.preview(
         deviceUnavailable: nil,
@@ -458,13 +466,18 @@ private let previewKey = "AIzaSyD00000000"
         connection: SettingsViewModel.previewConnection
     ))
 }
+#endif
 
+#if DEBUG
 #Preview("deviceAIOff") {
     SettingsDetailPreview(viewModel: SettingsViewModel.preview(deviceUnavailable: nil, isOnDeviceEnabled: false))
 }
+#endif
 
+#if DEBUG
 #Preview("tablet-settings", traits: .fixedLayout(width: 1194, height: 834)) {
     SettingsView(viewModel: SettingsViewModel.preview(deviceUnavailable: .unsupported))
         .environment(\.horizontalSizeClass, .regular)
         .environment(JournalViewModel(repository: InMemoryJournalRepository(journals: Journal.homeSamples)))
 }
+#endif
