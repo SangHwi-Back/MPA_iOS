@@ -115,8 +115,6 @@ final class HomeViewModel {
         }
     }
 
-    var principles: [HomePrinciple] { Self.principles(in: entries) }
-
     var weekDays: [HomeWeekDay] {
         Self.weekDays(containing: today, offset: weekOffset, entries: entries, calendar: calendar)
     }
@@ -319,31 +317,6 @@ final class HomeViewModel {
 
     static func newestFirst(_ entries: [Journal]) -> [Journal] {
         entries.sorted { $0.day == $1.day ? $0.createdAt > $1.createdAt : $0.day > $1.day }
-    }
-
-    /// Top 5 keywords by entry count (ties: most recent first). Stages rank the 5 by last appearance.
-    static func principles(in entries: [Journal]) -> [HomePrinciple] {
-        let names = JournalDetailViewModel.topPrinciples(in: entries)
-        let lastSeen: [String: Date] = Dictionary(uniqueKeysWithValues: names.map { name in
-            (name, entries.filter { $0.visibleKeywords.contains { $0.name == name } }.map(\.day).max() ?? .distantPast)
-        })
-        let byRecency = names.sorted { lastSeen[$0]! > lastSeen[$1]! }
-        return names.map { name in
-            let matching = entries.compactMap { entry -> (Journal, Double)? in
-                guard let keyword = entry.visibleKeywords.first(where: { $0.name == name }) else { return nil }
-                return (entry, keyword.influence)
-            }
-            let related = matching
-                .sorted { $0.1 == $1.1 ? $0.0.day > $1.0.day : $0.1 > $1.1 }
-                .prefix(relatedCount)
-                .map(\.0)
-            return HomePrinciple(
-                name: name,
-                count: matching.count,
-                stage: byRecency.firstIndex(of: name) ?? 0,
-                related: Array(related)
-            )
-        }
     }
 
     /// Monday-first week containing `today`, shifted by `offset` weeks.

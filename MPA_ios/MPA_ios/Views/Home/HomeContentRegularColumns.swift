@@ -31,7 +31,7 @@ struct HomeContentRegularColumns: View {
             )
             if homeViewModel.layout == .full {
                 HomePrinciplesSection(
-                    principles: homeViewModel.principles,
+                    principles: homeViewModel.entries.principles(),
                     entryCount: homeViewModel.entries.count,
                     showsBubbleBackground: true,
                     onSeeAll: { onSelectTab(.principles) },

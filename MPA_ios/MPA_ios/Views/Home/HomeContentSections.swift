@@ -83,7 +83,7 @@ private struct HomeContentPrinciples: View {
     
     var body: some View {
         HomePrinciplesSection(
-            principles: homeViewModel.principles,
+            principles: homeViewModel.entries.principles(),
             entryCount: homeViewModel.entries.count,
             onSeeAll: { onSelectTab(.principles) },
             onOpenEntry: onOpenEntry
