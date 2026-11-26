@@ -105,7 +105,6 @@ struct HomeView: View {
                 onOpen: openEntry,
                 onSeeAll: { selectedTab = .journal }
             )
-            .navigationSplitViewColumnWidth(320)
         } detail: {
             HomeContent
         }
@@ -128,7 +127,6 @@ struct HomeView: View {
                             onOpen: openEntry,
                             onSeeAll: { selectedTab = .journal }
                         )
-                        .navigationSplitViewColumnWidth(320)
                     }
                 } secondary: {
                     HomeContent
