@@ -122,12 +122,14 @@ struct HomeView: View {
                 .padding()
             } else {
                 ArrangementView {
-                    HomeSidebarView(
-                        today: homeViewModel.today,
-                        onOpen: openEntry,
-                        onSeeAll: { selectedTab = .journal }
-                    )
-                    .navigationSplitViewColumnWidth(320)
+                    NavigationStack { // MARK: to activate toolbar modifier
+                        HomeSidebarView(
+                            today: homeViewModel.today,
+                            onOpen: openEntry,
+                            onSeeAll: { selectedTab = .journal }
+                        )
+                        .navigationSplitViewColumnWidth(320)
+                    }
                 } secondary: {
                     HomeContent
                 }
