@@ -1,3 +1,4 @@
+// [NO AC] Spec: specs/settings/SCREEN_SPEC.md
 package com.example.mpa_android.ui.view.settings
 
 import android.Manifest
@@ -13,6 +14,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
@@ -52,6 +54,7 @@ fun SettingsScreen(
 
     SettingsContent(
         state = state,
+        canExport = journals.isNotEmpty(),
         actions = SettingsListActions(
             onOpenAIConnection = onOpenAIConnection,
             onBiometricLockChange = viewModel::setBiometricLock,
@@ -96,6 +99,7 @@ private data class SettingsListActions(
 @Composable
 private fun SettingsContent(
     state: SettingsUiState,
+    canExport: Boolean,
     actions: SettingsListActions,
     dynamicTopAppBar: (TopAppBarModel) -> Unit,
 ) {
@@ -132,6 +136,7 @@ private fun SettingsContent(
             iconRes = R.drawable.ic_settings_ai,
             title = "AI 연결",
             subtitle = connectionValue(state.aiConnection),
+            subtitleColor = connectionValueColor(state.aiConnection),
             onClick = actions.onOpenAIConnection,
         )
 
@@ -163,16 +168,19 @@ private fun SettingsContent(
             iconRes = R.drawable.ic_settings_export,
             title = "기록 내보내기",
             subtitle = "텍스트 또는 JSON",
+            enabled = canExport,
             onClick = actions.onOpenExport,
         )
 
         SettingsSectionGap()
         SettingsSectionHeader("도움말")
-        SettingsRow(iconRes = R.drawable.ic_settings_help, title = "도움이 필요할 때")
-        SettingsRow(
-            iconRes = R.drawable.ic_settings_about,
-            title = "앱 정보",
-            subtitle = state.appVersion,
+        // Android has no "앱 정보" row; crisis help lives only in the help resource card (3).
+        Text(
+            text = "도움이 필요할 때는 App Store 혹은 Play Store 에 댓글을 남겨주시기 바랍니다.",
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
+            color = MPAColor.TEXT_SECONDARY.color(),
+            modifier = Modifier.padding(horizontal = SettingsGutter, vertical = 8.dp),
         )
 
         Text(
@@ -192,6 +200,15 @@ private fun connectionValue(state: AIConnectionState): String = when (state) {
     is AIConnectionState.Connected -> "${state.connection.provider.displayName} (내 키)"
     is AIConnectionState.KeyError -> "${state.connection.provider.displayName} (내 키)"
 }
+
+/** "연결 안 됨" is a warning; "꺼짐" is the user's choice and stays in the normal color (3). */
+@Composable
+private fun connectionValueColor(state: AIConnectionState): Color =
+    if (state is AIConnectionState.NotConnected && state.reason != AIUnavailableReason.SWITCHED_OFF) {
+        MPAColor.WARNING_TEXT.color()
+    } else {
+        MPAColor.TEXT_SECONDARY.color()
+    }
 
 @Composable
 private fun SettingsSectionGap() {
@@ -217,6 +234,8 @@ private fun SettingsRow(
     iconRes: Int,
     title: String,
     subtitle: String? = null,
+    subtitleColor: Color = MPAColor.TEXT_SECONDARY.color(),
+    enabled: Boolean = true,
     onClick: () -> Unit = {},
     trailing: @Composable () -> Unit = {},
 ) {
@@ -224,7 +243,8 @@ private fun SettingsRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
-            .clickable(onClick = onClick)
+            .alpha(if (enabled) 1f else 0.38f)
+            .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = SettingsGutter),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -241,7 +261,7 @@ private fun SettingsRow(
         ) {
             Text(text = title, fontSize = 16.sp, color = MPAColor.TEXT_PRIMARY.color())
             if (subtitle != null) {
-                Text(text = subtitle, fontSize = 14.sp, color = MPAColor.TEXT_SECONDARY.color())
+                Text(text = subtitle, fontSize = 14.sp, color = subtitleColor)
             }
         }
         trailing()

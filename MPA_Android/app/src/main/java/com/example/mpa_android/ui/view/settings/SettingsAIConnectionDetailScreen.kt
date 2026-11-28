@@ -53,7 +53,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -67,6 +67,9 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.browser.customtabs.CustomTabsIntent
+import androidx.core.net.toUri
+import android.content.Context
 import com.example.mpa_android.R
 import com.example.mpa_android.model.AIConnectionState
 import com.example.mpa_android.model.AIKeyConnection
@@ -382,7 +385,7 @@ private fun StandbyWarningCard(provider: AIProvider) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun KeyInputSection(state: SettingsUiState, viewModel: SettingsViewModel) {
-    val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
     val isLocked = state.isKeyInputLocked
 
     SettingsSectionHeader("내 API 키로 연결")
@@ -430,7 +433,7 @@ private fun KeyInputSection(state: SettingsUiState, viewModel: SettingsViewModel
 
     Row(
         modifier = Modifier
-            .clickable(enabled = !isLocked) { uriHandler.openUri(state.selectedProvider.keyIssueUrl) }
+            .clickable(enabled = !isLocked) { openInCustomTab(context, state.selectedProvider.keyIssueUrl) }
             .heightIn(min = 48.dp)
             .padding(horizontal = SettingsGutter),
         verticalAlignment = Alignment.CenterVertically,
@@ -800,6 +803,11 @@ private fun ConsentRow(
 }
 
 // ─── Helpers ───
+
+/** The key issue page opens in Custom Tabs, inside the app (4.2). */
+private fun openInCustomTab(context: Context, url: String) {
+    CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(context, url.toUri())
+}
 
 private fun relativeTime(millis: Long): String {
     val minutes = (System.currentTimeMillis() - millis) / 60_000
