@@ -1,12 +1,8 @@
-// [NO AC] Spec: specs/home/SCREEN_SPEC.md
-@file:OptIn(ExperimentalTime::class)
-
 package com.example.mpa_android.model
 
 import com.android.identity.util.UUID
 import java.time.LocalDate
 import kotlin.time.Clock
-import kotlin.time.ExperimentalTime
 import kotlinx.coroutines.delay
 
 /** What the AI cards on 오늘 can do right now (Part A 2, Part B 2). */

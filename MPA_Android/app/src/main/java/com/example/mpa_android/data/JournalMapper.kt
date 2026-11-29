@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalTime::class)
-
 package com.example.mpa_android.data
 
 import com.android.identity.util.UUID
@@ -16,7 +14,6 @@ import com.example.mpa_android.model.JournalKeyword
 import com.example.mpa_android.model.JournalPhoto
 import com.example.mpa_android.model.KeywordSource
 import java.time.LocalDate
-import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
 fun Journal.toEntities(): JournalWithRelations {

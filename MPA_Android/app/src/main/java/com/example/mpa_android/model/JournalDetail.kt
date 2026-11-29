@@ -1,12 +1,10 @@
 // [NO AC] Spec: specs/journal/SCREEN_SPEC.md
-@file:OptIn(ExperimentalTime::class)
 
 package com.example.mpa_android.model
 
 import com.android.identity.util.UUID
 import java.time.LocalDate
 import kotlin.time.Clock
-import kotlin.time.ExperimentalTime
 import kotlinx.coroutines.delay
 
 /** Number of principle color stages (0 = most recent … 4 = oldest). */

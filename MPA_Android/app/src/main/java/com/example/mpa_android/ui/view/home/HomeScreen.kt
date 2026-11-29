@@ -1,5 +1,4 @@
 // [NO AC] Spec: specs/home/SCREEN_SPEC.md
-@file:OptIn(ExperimentalTime::class)
 
 package com.example.mpa_android.ui.view.home
 
@@ -65,7 +64,6 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.TextStyle
 import java.util.*
-import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
 private val GUTTER = 20.dp

@@ -1,5 +1,4 @@
 // [NO AC] Spec: specs/home/SCREEN_SPEC.md
-@file:OptIn(ExperimentalTime::class)
 
 package com.example.mpa_android.data.ai
 
@@ -21,7 +20,6 @@ import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Clock
-import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow

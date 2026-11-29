@@ -1,5 +1,4 @@
 // [NO AC] Spec: specs/journal/SCREEN_SPEC.md
-@file:OptIn(ExperimentalTime::class)
 
 package com.example.mpa_android.di
 
@@ -16,7 +15,6 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
-import kotlin.time.ExperimentalTime
 
 @Module
 @InstallIn(SingletonComponent::class)

@@ -1,5 +1,5 @@
 // [NO AC] Spec: specs/journal/SCREEN_SPEC.md
-@file:OptIn(ExperimentalCoroutinesApi::class, ExperimentalTime::class)
+@file:OptIn(ExperimentalCoroutinesApi::class)
 
 package com.example.mpa_android.viewmodel
 
@@ -17,7 +17,6 @@ import com.example.mpa_android.model.JournalKeyword
 import com.example.mpa_android.model.KeywordSource
 import java.time.LocalDate
 import java.time.ZoneId
-import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi

@@ -1,9 +1,6 @@
-@file:OptIn(ExperimentalTime::class)
-
 package com.example.mpa_android.model
 
 import java.time.LocalDate
-import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
 /** Design example data for the 기록 previews. */

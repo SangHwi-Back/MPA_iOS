@@ -1,5 +1,5 @@
 // [NO AC] Spec: specs/home/SCREEN_SPEC.md
-@file:OptIn(ExperimentalTime::class, ExperimentalCoroutinesApi::class)
+@file:OptIn(ExperimentalCoroutinesApi::class)
 
 package com.example.mpa_android.data.ai
 
@@ -10,7 +10,6 @@ import com.example.mpa_android.model.HomeSamples
 import com.example.mpa_android.model.JournalCommentGenerator
 import com.example.mpa_android.model.StubHomeAIGenerator
 import java.time.LocalDate
-import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch

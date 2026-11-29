@@ -1,12 +1,9 @@
-@file:OptIn(ExperimentalTime::class)
-
 package com.example.mpa_android.model
 
 import com.android.identity.util.UUID
 import java.time.LocalDate
 import kotlin.time.Clock
 import kotlin.time.Duration
-import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
 data class Journal(

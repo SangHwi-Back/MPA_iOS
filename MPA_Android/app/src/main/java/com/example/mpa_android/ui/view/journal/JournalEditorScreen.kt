@@ -1,5 +1,4 @@
 // [NO AC] Spec: specs/journal/SCREEN_SPEC.md
-@file:OptIn(ExperimentalTime::class, ExperimentalMaterial3Api::class)
 
 package com.example.mpa_android.ui.view.journal
 
@@ -37,7 +36,6 @@ import java.time.ZoneOffset
 import java.time.format.TextStyle
 import java.util.*
 import kotlin.time.Clock
-import kotlin.time.ExperimentalTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.time.Instant as JavaInstant

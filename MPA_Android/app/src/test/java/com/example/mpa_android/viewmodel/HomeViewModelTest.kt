@@ -1,5 +1,4 @@
 // [NO AC] Spec: specs/home/SCREEN_SPEC.md
-@file:OptIn(ExperimentalTime::class)
 
 package com.example.mpa_android.viewmodel
 
@@ -13,7 +12,6 @@ import com.example.mpa_android.model.KeywordSource
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.Locale
-import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

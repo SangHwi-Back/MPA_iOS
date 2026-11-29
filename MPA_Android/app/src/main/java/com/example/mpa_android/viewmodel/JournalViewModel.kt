@@ -1,5 +1,4 @@
 // [NO AC] Spec: specs/journal/SCREEN_SPEC.md
-@file:OptIn(ExperimentalTime::class)
 
 package com.example.mpa_android.viewmodel
 
@@ -17,7 +16,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import javax.inject.Inject
 import kotlin.time.Clock
-import kotlin.time.ExperimentalTime
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -31,7 +29,6 @@ enum class JournalViewMode { LIST, CALENDAR }
 
 private const val MAX_RECENT_SEARCHES = 5
 
-@OptIn(ExperimentalTime::class)
 @HiltViewModel
 class JournalViewModel @Inject constructor(
     private val repository: JournalRepository,

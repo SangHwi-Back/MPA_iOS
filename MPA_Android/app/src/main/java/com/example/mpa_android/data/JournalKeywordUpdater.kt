@@ -1,5 +1,4 @@
 // [NO AC] Spec: specs/journal/SCREEN_SPEC.md
-@file:OptIn(ExperimentalTime::class)
 
 package com.example.mpa_android.data
 
@@ -9,7 +8,6 @@ import com.example.mpa_android.model.JournalKeyword
 import com.example.mpa_android.model.JournalKeywordGenerator
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.time.ExperimentalTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
