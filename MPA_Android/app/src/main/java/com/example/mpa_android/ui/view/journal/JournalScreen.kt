@@ -61,6 +61,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.WeekFields
 import java.util.*
+import kotlin.time.Duration.Companion.milliseconds
 
 private val KOREAN_WEEKDAYS = listOf("월", "화", "수", "목", "금", "토", "일")
 private val DISABLED_ARROW = Color(0xFFC9C2B8)
@@ -767,7 +768,7 @@ private fun JournalSearchContent(
 ) {
     var appliedQuery by remember { mutableStateOf(query) }
     LaunchedEffect(query) {
-        if (query.isNotEmpty()) delay(SEARCH_DEBOUNCE_MILLIS)
+        if (query.isNotEmpty()) delay(SEARCH_DEBOUNCE_MILLIS.milliseconds)
         appliedQuery = query
     }
 

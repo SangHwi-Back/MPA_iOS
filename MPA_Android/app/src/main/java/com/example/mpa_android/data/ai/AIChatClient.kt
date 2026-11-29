@@ -16,6 +16,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import kotlin.time.Duration.Companion.milliseconds
 
 /** One turn of a conversation, in the shape of Ollama's /api/chat. */
 data class AIChatMessage(val role: Role, val content: String) {
@@ -73,7 +74,7 @@ class AIChatTransport(
             is Outcome.Success -> return first.body
             is Outcome.Failure -> if (!first.retryable) throw AIChatException(first.reason)
         }
-        delay(retryDelayMillis)
+        delay(retryDelayMillis.milliseconds)
         when (val second = sendOnce(request)) {
             is Outcome.Success -> return second.body
             is Outcome.Failure -> throw AIChatException(second.reason)

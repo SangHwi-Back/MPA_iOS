@@ -6,6 +6,7 @@ import kotlin.uuid.Uuid
 import java.time.LocalDate
 import kotlin.time.Clock
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 /** Number of principle color stages (0 = most recent … 4 = oldest). */
 const val PRINCIPLE_STAGE_COUNT = 5
@@ -46,7 +47,7 @@ class StubJournalCommentGenerator(
     private val engine: AIEngine = AIEngine.GEMINI_NANO,
 ) : JournalCommentGenerator {
     override suspend fun comment(journalId: Uuid, title: String, body: String): AIText {
-        delay(1_200)
+        delay(1_200.milliseconds)
         return AIText(
             text = "듣는 쪽을 택하자 문제의 진짜 모양이 보였네요. 다음 회의에는 첫 질문 하나를 미리 적어 가 보는 건 어때요?",
             engine = engine,
@@ -65,7 +66,7 @@ fun interface JournalKeywordGenerator {
 /** Returns fixed keywords after a short delay. Replace with Gemini Nano. */
 class StubJournalKeywordGenerator(private val delayMillis: Long = 1_200) : JournalKeywordGenerator {
     override suspend fun keywords(title: String, body: String): List<JournalKeyword> {
-        delay(delayMillis)
+        delay(delayMillis.milliseconds)
         return listOf(
             JournalKeyword("경청", KeywordSource.AI, influence = 0.92),
             JournalKeyword("솔직함", KeywordSource.AI, influence = 0.61),

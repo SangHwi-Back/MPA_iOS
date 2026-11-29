@@ -64,6 +64,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.TextStyle
 import java.util.*
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 
 private val GUTTER = 20.dp
@@ -418,7 +419,7 @@ private fun RevealText(modifier: Modifier = Modifier, text: String, revealsByWor
     LaunchedEffect(text, revealsByWord) {
         if (!revealsByWord) { visible = Int.MAX_VALUE; return@LaunchedEffect }
         for (count in 1..words.size) {
-            delay(120)
+            delay(120.milliseconds)
             visible = count
         }
     }

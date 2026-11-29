@@ -119,6 +119,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlin.time.Instant
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 private val GUTTER = 20.dp
 private val READABLE_WIDTH = 680.dp
@@ -699,7 +700,7 @@ private fun JournalCommentText(text: String, revealsByWord: Boolean, modifier: M
             return@LaunchedEffect
         }
         for (count in 1..words.size) {
-            delay(60)
+            delay(60.milliseconds)
             visibleWords = count
         }
     }

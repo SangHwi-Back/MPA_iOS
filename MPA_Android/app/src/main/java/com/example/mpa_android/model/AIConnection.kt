@@ -1,6 +1,7 @@
 package com.example.mpa_android.model
 
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 enum class AIProvider(
     val displayName: String,
@@ -99,7 +100,7 @@ fun interface AIKeyTester {
 /** Always succeeds after a short delay. Replace with a real provider request. */
 class StubAIKeyTester : AIKeyTester {
     override suspend fun test(key: String, provider: AIProvider): AIKeyTestFailure? {
-        delay(1_000)
+        delay(1_000.milliseconds)
         return null
     }
 }
