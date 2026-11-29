@@ -1,13 +1,15 @@
 package com.example.mpa_android.model
 
-import kotlin.uuid.Uuid
 import java.time.LocalDate
+import java.util.UUID
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Instant
+import kotlin.uuid.Uuid
+import kotlin.uuid.toKotlinUuid
 
 data class Journal(
-    val id: Uuid = Uuid.random(),
+    val id: Uuid = newId(),
 
     /** The day this entry belongs to. Changeable from the editor. Several entries per day allowed. */
     val day: LocalDate,
@@ -119,6 +121,7 @@ data class Journal(
         val sample: Journal by lazy {
             val created = Instant.parse("2026-10-27T12:40:00Z") // 21:40 KST
             Journal(
+                id = Uuid.fromLongs(0, 0),
                 day = LocalDate.of(2026, 10, 27),
                 createdAt = created,
                 editedAt = created.plus(Duration.parse("1h")),
@@ -132,8 +135,8 @@ data class Journal(
                 """.trimIndent(),
                 prompt = "오늘 누군가의 말을 끝까지 들었던 순간이 있었나요?",
                 photos = listOf(
-                    JournalPhoto(fileName = "whiteboard.jpg", caption = "회의실 화이트보드"),
-                    JournalPhoto(fileName = "coffee.jpg", caption = "회의 끝나고 마신 커피"),
+                    JournalPhoto(id = Uuid.fromLongs(1, 0), fileName = "whiteboard.jpg", caption = "회의실 화이트보드"),
+                    JournalPhoto(id = Uuid.fromLongs(1, 1), fileName = "coffee.jpg", caption = "회의 끝나고 마신 커피"),
                 ),
                 keywords = listOf(
                     JournalKeyword("경청", KeywordSource.AI, influence = 0.92),
@@ -145,8 +148,14 @@ data class Journal(
     }
 }
 
+/**
+ * New random id. Goes through java.util.UUID because [Uuid.random] fails to initialize
+ * its SecureRandom inside the Compose preview renderer (layoutlib).
+ */
+fun newId(): Uuid = UUID.randomUUID().toKotlinUuid()
+
 data class JournalPhoto(
-    val id: Uuid = Uuid.random(),
+    val id: Uuid = newId(),
     /** File name inside the app's private photo directory (never a MediaStore reference). */
     val fileName: String,
     /** Edited from photo detail. Not shown on thumbnails. Never sent to an external API. */
