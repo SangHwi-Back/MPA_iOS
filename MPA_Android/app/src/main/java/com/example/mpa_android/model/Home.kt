@@ -4,6 +4,7 @@ import kotlin.uuid.Uuid
 import java.time.LocalDate
 import kotlin.time.Clock
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 /** What the AI cards on 오늘 can do right now (Part A 2, Part B 2). */
 sealed interface HomeAIStatus {
@@ -115,7 +116,7 @@ class StubHomeAIGenerator(private val delayMillis: Long = 1_200) : HomeAIGenerat
     )
 
     override suspend fun advice(sourceIds: List<Uuid>, isShort: Boolean, engine: AIEngine): AIText {
-        delay(delayMillis)
+        delay(delayMillis.milliseconds)
         return AIText(
             text = if (isShort) HomeSamples.SHORT_ADVICE else HomeSamples.ADVICE,
             engine = engine,
@@ -125,12 +126,12 @@ class StubHomeAIGenerator(private val delayMillis: Long = 1_200) : HomeAIGenerat
     }
 
     override suspend fun writingPrompt(engine: AIEngine): String {
-        delay(delayMillis / 2)
+        delay((delayMillis / 2).milliseconds)
         return prompts.random()
     }
 
     override suspend fun weeklySummary(sourceIds: List<Uuid>, engine: AIEngine): AIText {
-        delay(delayMillis)
+        delay(delayMillis.milliseconds)
         return AIText(
             text = HomeSamples.WEEKLY_SUMMARY,
             engine = engine,
