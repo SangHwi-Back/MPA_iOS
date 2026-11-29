@@ -4,6 +4,7 @@ package com.example.mpa_android.data.ai
 import com.example.mpa_android.model.JournalKeyword
 import com.example.mpa_android.model.JournalKeywordGenerator
 import com.google.mlkit.genai.common.FeatureStatus
+import com.google.mlkit.genai.prompt.Feature
 import com.google.mlkit.genai.prompt.GenerativeModel
 import com.google.mlkit.genai.prompt.Generation
 import com.google.mlkit.genai.prompt.SystemInstruction
@@ -27,7 +28,7 @@ class GeminiNanoJournalKeywordGenerator(
         val prompt = messages.filter { it.role == AIChatMessage.Role.USER }.joinToString("\n") { it.content }
 
         // Some devices have no system prompt support, so the instructions go in front of the prompt there.
-        val request = if (model.isSystemPromptAvailable()) {
+        val request = if (Feature.SYSTEM_PROMPT in model.getAvailableFeatures()) {
             generateContentRequest(SystemInstruction(instructions), TextPart(prompt)) {}
         } else {
             generateContentRequest(TextPart("$instructions\n\n$prompt")) {}

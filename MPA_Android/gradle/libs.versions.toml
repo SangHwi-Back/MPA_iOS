@@ -17,7 +17,7 @@ room = "2.8.5"
 kotlinxCoroutinesTest = "1.11.0"
 okhttp = "4.12.0"
 orgJson = "20250517"
-mlkitGenaiPrompt = "1.0.0-beta4"
+mlkitGenaiPrompt = "1.0.0-beta5"
 browser = "1.10.0"
 
 [libraries]
