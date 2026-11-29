@@ -2,7 +2,7 @@
 
 package com.example.mpa_android.model
 
-import com.android.identity.util.UUID
+import kotlin.uuid.Uuid
 import java.time.LocalDate
 import kotlin.time.Clock
 import kotlinx.coroutines.delay
@@ -38,14 +38,14 @@ data class JournalKeywordSummary(
 
 /** Writes the "이 일기에 대한 AI 한마디" text for an entry. Throws when generation fails. */
 fun interface JournalCommentGenerator {
-    suspend fun comment(journalId: UUID, title: String, body: String): AIText
+    suspend fun comment(journalId: Uuid, title: String, body: String): AIText
 }
 
 /** Returns a fixed comment after a short delay. Replace with Gemini Nano or the API key provider. */
 class StubJournalCommentGenerator(
     private val engine: AIEngine = AIEngine.GEMINI_NANO,
 ) : JournalCommentGenerator {
-    override suspend fun comment(journalId: UUID, title: String, body: String): AIText {
+    override suspend fun comment(journalId: Uuid, title: String, body: String): AIText {
         delay(1_200)
         return AIText(
             text = "듣는 쪽을 택하자 문제의 진짜 모양이 보였네요. 다음 회의에는 첫 질문 하나를 미리 적어 가 보는 건 어때요?",

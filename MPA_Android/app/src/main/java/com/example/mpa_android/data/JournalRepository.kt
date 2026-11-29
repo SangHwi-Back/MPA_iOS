@@ -1,6 +1,6 @@
 package com.example.mpa_android.data
 
-import com.android.identity.util.UUID
+import kotlin.uuid.Uuid
 import com.example.mpa_android.data.local.JournalDao
 import com.example.mpa_android.model.Journal
 import javax.inject.Inject
@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.map
 interface JournalRepository {
     val journals: Flow<List<Journal>>
     suspend fun save(journal: Journal)
-    suspend fun delete(id: UUID)
+    suspend fun delete(id: Uuid)
 }
 
 class JournalRepositoryImpl @Inject constructor(
@@ -25,7 +25,7 @@ class JournalRepositoryImpl @Inject constructor(
         dao.upsert(entity, photos, keywords)
     }
 
-    override suspend fun delete(id: UUID) {
+    override suspend fun delete(id: Uuid) {
         dao.deleteJournal(id.toString())
     }
 }

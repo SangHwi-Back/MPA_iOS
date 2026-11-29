@@ -4,7 +4,7 @@ package com.example.mpa_android.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.android.identity.util.UUID
+import kotlin.uuid.Uuid
 import com.example.mpa_android.data.JournalRepository
 import com.example.mpa_android.model.AIFeedback
 import com.example.mpa_android.model.AIText
@@ -92,7 +92,7 @@ data class HomeUiState(
         }
 
     /** The entries the next advice is based on: newest 1–3, so 1–2 entries give that many chips. */
-    val adviceSourceIds: List<UUID>
+    val adviceSourceIds: List<Uuid>
         get() = HomeViewModel.newestFirst(entries).take(HomeViewModel.MAX_ADVICE_SOURCES).map { it.id }
 
     /** 3.3 / Part B 7: the local check runs on the entries the advice would read. */

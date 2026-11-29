@@ -4,7 +4,7 @@
 package com.example.mpa_android.viewmodel
 
 import androidx.lifecycle.SavedStateHandle
-import com.android.identity.util.UUID
+import kotlin.uuid.Uuid
 import com.example.mpa_android.data.JournalKeywordUpdater
 import com.example.mpa_android.data.JournalRepository
 import com.example.mpa_android.model.AIEngine
@@ -50,7 +50,7 @@ private class DetailFakeRepository(initial: List<Journal>) : JournalRepository {
         }
     }
 
-    override suspend fun delete(id: UUID) {
+    override suspend fun delete(id: Uuid) {
         journals.value = journals.value.filterNot { it.id == id }
     }
 }
@@ -59,7 +59,7 @@ private class DetailFakeCommentGenerator : JournalCommentGenerator {
     var result: Result<AIText> = Result.success(aiText("새 코멘트"))
     var calls = 0
 
-    override suspend fun comment(journalId: UUID, title: String, body: String): AIText {
+    override suspend fun comment(journalId: Uuid, title: String, body: String): AIText {
         calls += 1
         return result.getOrThrow()
     }

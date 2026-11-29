@@ -52,7 +52,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.SpanStyle
@@ -70,6 +69,8 @@ import androidx.compose.ui.unit.sp
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.net.toUri
 import android.content.Context
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalClipboard
 import com.example.mpa_android.R
 import com.example.mpa_android.model.AIConnectionState
 import com.example.mpa_android.model.AIKeyConnection
@@ -79,6 +80,7 @@ import com.example.mpa_android.model.switchCaption
 import com.example.mpa_android.ui.theme.MPAColor
 import com.example.mpa_android.viewmodel.SettingsUiState
 import com.example.mpa_android.viewmodel.SettingsViewModel
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -382,7 +384,6 @@ private fun StandbyWarningCard(provider: AIProvider) {
 
 // ─── Key input ───
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun KeyInputSection(state: SettingsUiState, viewModel: SettingsViewModel) {
     val context = LocalContext.current
@@ -500,7 +501,10 @@ private fun KeyInputSection(state: SettingsUiState, viewModel: SettingsViewModel
 
 @Composable
 private fun KeyField(state: SettingsUiState, viewModel: SettingsViewModel) {
-    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+
     var isKeyVisible by rememberSaveable { mutableStateOf(false) }
     val errorMessage = when {
         state.hasKeyFormatError -> "키 형식을 확인해 주세요"
@@ -529,7 +533,18 @@ private fun KeyField(state: SettingsUiState, viewModel: SettingsViewModel) {
                     )
                 }
                 IconButton(onClick = {
-                    clipboard.getText()?.text?.let { viewModel.updateApiKey(it.trim()) }
+                    scope.launch {
+                        val clipData = clipboard.getClipEntry()?.clipData
+                        val text = clipData?.takeIf { it.itemCount > 0 }
+                            ?.getItemAt(0)
+                            ?.coerceToText(context)
+                            ?.toString()
+                            ?.trim()
+
+                        if (text != null) {
+                            viewModel.updateApiKey(text)
+                        }
+                    }
                 }) {
                     Icon(
                         imageVector = ImageVector.vectorResource(R.drawable.ic_paste),

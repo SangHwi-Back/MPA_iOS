@@ -1,6 +1,6 @@
 package com.example.mpa_android.model
 
-import com.android.identity.util.UUID
+import kotlin.uuid.Uuid
 import java.time.LocalDate
 import kotlin.time.Clock
 import kotlinx.coroutines.delay
@@ -101,9 +101,9 @@ sealed interface HomeAIPhase {
 
 /** Writes the AI texts on 오늘. */
 interface HomeAIGenerator {
-    suspend fun advice(sourceIds: List<UUID>, isShort: Boolean, engine: AIEngine): AIText
+    suspend fun advice(sourceIds: List<Uuid>, isShort: Boolean, engine: AIEngine): AIText
     suspend fun writingPrompt(engine: AIEngine): String
-    suspend fun weeklySummary(sourceIds: List<UUID>, engine: AIEngine): AIText
+    suspend fun weeklySummary(sourceIds: List<Uuid>, engine: AIEngine): AIText
 }
 
 /** Returns the design copy after a short delay. Replace with Gemini Nano or the API key provider. */
@@ -114,7 +114,7 @@ class StubHomeAIGenerator(private val delayMillis: Long = 1_200) : HomeAIGenerat
         "최근 누군가에게 고마웠던 순간이 있나요?",
     )
 
-    override suspend fun advice(sourceIds: List<UUID>, isShort: Boolean, engine: AIEngine): AIText {
+    override suspend fun advice(sourceIds: List<Uuid>, isShort: Boolean, engine: AIEngine): AIText {
         delay(delayMillis)
         return AIText(
             text = if (isShort) HomeSamples.SHORT_ADVICE else HomeSamples.ADVICE,
@@ -129,7 +129,7 @@ class StubHomeAIGenerator(private val delayMillis: Long = 1_200) : HomeAIGenerat
         return prompts.random()
     }
 
-    override suspend fun weeklySummary(sourceIds: List<UUID>, engine: AIEngine): AIText {
+    override suspend fun weeklySummary(sourceIds: List<Uuid>, engine: AIEngine): AIText {
         delay(delayMillis)
         return AIText(
             text = HomeSamples.WEEKLY_SUMMARY,

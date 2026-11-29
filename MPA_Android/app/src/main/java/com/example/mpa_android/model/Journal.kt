@@ -1,13 +1,13 @@
 package com.example.mpa_android.model
 
-import com.android.identity.util.UUID
+import kotlin.uuid.Uuid
 import java.time.LocalDate
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Instant
 
 data class Journal(
-    val id: UUID = UUID.randomUUID(),
+    val id: Uuid = Uuid.random(),
 
     /** The day this entry belongs to. Changeable from the editor. Several entries per day allowed. */
     val day: LocalDate,
@@ -146,7 +146,7 @@ data class Journal(
 }
 
 data class JournalPhoto(
-    val id: UUID = UUID.randomUUID(),
+    val id: Uuid = Uuid.random(),
     /** File name inside the app's private photo directory (never a MediaStore reference). */
     val fileName: String,
     /** Edited from photo detail. Not shown on thumbnails. Never sent to an external API. */
@@ -185,7 +185,7 @@ data class AIText(
     val engine: AIEngine,
     val generatedAt: Instant,
     /** Entries the text was based on (shown as source chips where the design has them). */
-    val sourceJournalIds: List<UUID> = emptyList(),
+    val sourceJournalIds: List<Uuid> = emptyList(),
     val feedback: AIFeedback? = null,
 )
 

@@ -1,6 +1,6 @@
 package com.example.mpa_android.data
 
-import com.android.identity.util.UUID
+import kotlin.uuid.Uuid
 import com.example.mpa_android.data.local.JournalEntity
 import com.example.mpa_android.data.local.JournalKeywordEntity
 import com.example.mpa_android.data.local.JournalPhotoEntity
@@ -63,7 +63,7 @@ fun JournalWithRelations.toDomain(): Journal {
             sourceJournalIds = journal.aiCommentSourceIds
                 ?.split(",")
                 ?.filter { it.isNotBlank() }
-                ?.map { UUID.fromString(it) }
+                ?.map { Uuid.parse(it) }
                 ?: emptyList(),
             feedback = journal.aiCommentFeedback?.let { AIFeedback.valueOf(it) },
         )
@@ -71,7 +71,7 @@ fun JournalWithRelations.toDomain(): Journal {
         null
     }
     return Journal(
-        id = UUID.fromString(journal.id),
+        id = Uuid.parse(journal.id),
         day = LocalDate.parse(journal.day),
         createdAt = Instant.parse(journal.createdAt),
         editedAt = journal.editedAt?.let { Instant.parse(it) },
@@ -79,7 +79,7 @@ fun JournalWithRelations.toDomain(): Journal {
         body = journal.body,
         prompt = journal.prompt,
         photos = photos.sortedBy { it.position }.map {
-            JournalPhoto(id = UUID.fromString(it.id), fileName = it.fileName, caption = it.caption)
+            JournalPhoto(id = Uuid.parse(it.id), fileName = it.fileName, caption = it.caption)
         },
         keywords = keywords.map {
             JournalKeyword(

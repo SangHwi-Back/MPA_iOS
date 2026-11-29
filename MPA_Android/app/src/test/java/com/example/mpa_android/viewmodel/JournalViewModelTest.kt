@@ -2,7 +2,7 @@
 
 package com.example.mpa_android.viewmodel
 
-import com.android.identity.util.UUID
+import kotlin.uuid.Uuid
 import com.example.mpa_android.data.JournalRepository
 import com.example.mpa_android.model.Journal
 import java.time.LocalDate
@@ -36,7 +36,7 @@ private class FakeJournalRepository : JournalRepository {
         }
     }
 
-    override suspend fun delete(id: UUID) {
+    override suspend fun delete(id: Uuid) {
         state.value = state.value.filterNot { it.id == id }
     }
 }

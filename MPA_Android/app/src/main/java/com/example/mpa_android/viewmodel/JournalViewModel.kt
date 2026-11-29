@@ -4,7 +4,7 @@ package com.example.mpa_android.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.android.identity.util.UUID
+import kotlin.uuid.Uuid
 import com.example.mpa_android.data.InMemoryJournalPreferences
 import com.example.mpa_android.data.JournalKeywordUpdater
 import com.example.mpa_android.data.JournalPreferences
@@ -43,7 +43,7 @@ class JournalViewModel @Inject constructor(
     )
 
     /** Ids hidden from the list: the entry waiting on the undo snackbar and entries being deleted. */
-    private val hiddenIds = MutableStateFlow<Set<UUID>>(emptySet())
+    private val hiddenIds = MutableStateFlow<Set<Uuid>>(emptySet())
 
     private val _pendingDeletion = MutableStateFlow<Journal?>(null)
 

@@ -3,7 +3,7 @@
 
 package com.example.mpa_android.data
 
-import com.android.identity.util.UUID
+import kotlin.uuid.Uuid
 import com.example.mpa_android.data.ai.AIChatException
 import com.example.mpa_android.data.ai.AIKeyRejections
 import com.example.mpa_android.data.ai.AIPrompts
@@ -42,7 +42,7 @@ private class KeywordFakeRepository(initial: List<Journal>) : JournalRepository 
         }
     }
 
-    override suspend fun delete(id: UUID) {
+    override suspend fun delete(id: Uuid) {
         state.value = state.value.filterNot { it.id == id }
     }
 }

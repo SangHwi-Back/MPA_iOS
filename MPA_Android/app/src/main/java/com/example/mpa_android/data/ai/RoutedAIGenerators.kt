@@ -2,7 +2,7 @@
 
 package com.example.mpa_android.data.ai
 
-import com.android.identity.util.UUID
+import kotlin.uuid.Uuid
 import com.example.mpa_android.model.AIDeviceStateProvider
 import com.example.mpa_android.model.AIUnavailableReason
 import com.example.mpa_android.model.AIEngine
@@ -73,7 +73,7 @@ class AIKeyRejections @Inject constructor() {
 
 /** What a prompt may contain about one entry. Photos and captions are never sent. */
 data class AIJournalSource(
-    val id: UUID,
+    val id: Uuid,
     val day: LocalDate,
     val title: String,
     val body: String,
@@ -90,7 +90,7 @@ data class AIJournalSource(
 
 /** Finds the entries a text is based on. */
 fun interface AIJournalLookup {
-    suspend fun sources(ids: List<UUID>): List<AIJournalSource>
+    suspend fun sources(ids: List<Uuid>): List<AIJournalSource>
 }
 
 private suspend fun AIRouteProvider.resolve(): AIRoute = withContext(Dispatchers.IO) { current() }
@@ -114,7 +114,7 @@ class RoutedHomeAIGenerator(
     private val now: () -> Instant = { Clock.System.now() },
 ) : HomeAIGenerator {
 
-    override suspend fun advice(sourceIds: List<UUID>, isShort: Boolean, engine: AIEngine): AIText {
+    override suspend fun advice(sourceIds: List<Uuid>, isShort: Boolean, engine: AIEngine): AIText {
         val target = route.resolve() as? AIRoute.ApiKey ?: return device.advice(sourceIds, isShort, engine)
         val sources = lookup.sources(sourceIds)
         val text = rejections.reporting { target.client.chat(AIPrompts.advice(sources, isShort)) }
@@ -126,7 +126,7 @@ class RoutedHomeAIGenerator(
         return AIPrompts.clean(rejections.reporting { target.client.chat(AIPrompts.writingPrompt()) })
     }
 
-    override suspend fun weeklySummary(sourceIds: List<UUID>, engine: AIEngine): AIText {
+    override suspend fun weeklySummary(sourceIds: List<Uuid>, engine: AIEngine): AIText {
         val target = route.resolve() as? AIRoute.ApiKey ?: return device.weeklySummary(sourceIds, engine)
         val sources = lookup.sources(sourceIds)
         val text = rejections.reporting { target.client.chat(AIPrompts.weeklySummary(sources)) }
@@ -143,7 +143,7 @@ class RoutedJournalCommentGenerator(
     private val now: () -> Instant = { Clock.System.now() },
 ) : JournalCommentGenerator {
 
-    override suspend fun comment(journalId: UUID, title: String, body: String): AIText {
+    override suspend fun comment(journalId: Uuid, title: String, body: String): AIText {
         val target = route.resolve() as? AIRoute.ApiKey ?: return device.comment(journalId, title, body)
         val text = rejections.reporting { target.client.chat(AIPrompts.comment(title, body)) }
         return AIText(AIPrompts.clean(text), target.engine, now(), listOf(journalId))

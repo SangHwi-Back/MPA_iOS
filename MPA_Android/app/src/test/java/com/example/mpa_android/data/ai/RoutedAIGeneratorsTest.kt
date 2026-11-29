@@ -3,7 +3,7 @@
 
 package com.example.mpa_android.data.ai
 
-import com.android.identity.util.UUID
+import kotlin.uuid.Uuid
 import com.example.mpa_android.model.AIEngine
 import com.example.mpa_android.model.AIText
 import com.example.mpa_android.model.HomeSamples
@@ -35,8 +35,8 @@ private class FakeChatClient : AIChatClient {
 
 class RoutedAIGeneratorsTest {
     private val fixedNow = Instant.fromEpochSeconds(1_000)
-    private val a = AIJournalSource(UUID.randomUUID(), LocalDate.of(2026, 11, 2), "산책", "공원을 걸었다", listOf("걷기"))
-    private val b = AIJournalSource(UUID.randomUUID(), LocalDate.of(2026, 11, 3), "", "회의에서 끝까지 들었다", listOf("경청"))
+    private val a = AIJournalSource(Uuid.random(), LocalDate.of(2026, 11, 2), "산책", "공원을 걸었다", listOf("걷기"))
+    private val b = AIJournalSource(Uuid.random(), LocalDate.of(2026, 11, 3), "", "회의에서 끝까지 들었다", listOf("경청"))
     private val client = FakeChatClient()
     private val rejections = AIKeyRejections()
 
@@ -101,7 +101,7 @@ class RoutedAIGeneratorsTest {
 
     @Test
     fun longBodyIsCut() = runTest {
-        val long = AIJournalSource(UUID.randomUUID(), LocalDate.of(2026, 11, 4), "긴 일기", "가".repeat(700), emptyList())
+        val long = AIJournalSource(Uuid.random(), LocalDate.of(2026, 11, 4), "긴 일기", "가".repeat(700), emptyList())
         home(AIRoute.ApiKey(client, AIEngine.GEMINI_API_KEY), listOf(long))
             .advice(listOf(long.id), isShort = true, engine = AIEngine.GEMINI_API_KEY)
 
@@ -177,7 +177,7 @@ class RoutedAIGeneratorsTest {
 
     @Test
     fun commentUsesEntryAsSource() = runTest {
-        val id = UUID.randomUUID()
+        val id = Uuid.random()
         val generator = RoutedJournalCommentGenerator(
             route = { AIRoute.ApiKey(client, AIEngine.OPENAI_API_KEY) },
             rejections = rejections,
@@ -198,7 +198,7 @@ class RoutedAIGeneratorsTest {
         val device = JournalCommentGenerator { _, _, _ -> expected }
         val generator = RoutedJournalCommentGenerator({ AIRoute.Device }, rejections, device)
 
-        assertEquals(expected, generator.comment(UUID.randomUUID(), "t", "b"))
+        assertEquals(expected, generator.comment(Uuid.random(), "t", "b"))
         assertTrue(client.received.isEmpty())
     }
 
