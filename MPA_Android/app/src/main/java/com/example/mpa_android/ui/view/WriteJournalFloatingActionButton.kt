@@ -18,10 +18,11 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.mpa_android.LocalAppGlobalModel
 import com.example.mpa_android.R
 import androidx.compose.ui.platform.testTag
+import com.example.mpa_android.model.Journal
 import com.example.mpa_android.ui.TestTags
 import com.example.mpa_android.ui.theme.MPAColor
-import com.example.mpa_android.ui.view.home.homeFabLabel
 import com.example.mpa_android.viewmodel.JournalViewModel
+import java.time.LocalDate
 
 /** [WriteJournalFloatingActionButton]'s M3 extended height plus its scaffold margin: the space a scrolling screen behind it must reserve at the bottom. */
 val WRITE_FAB_RESERVED_HEIGHT = 56.dp + 16.dp
@@ -41,6 +42,13 @@ fun WriteJournalFloatingActionButton(
     val isEmphasized = journals.isEmpty()
     val content = if (isEmphasized) MPAColor.BRAND_ON_PRIMARY.color() else MPAColor.BRAND_ON_CONTAINER.color()
     val isExpanded = !isHome || LocalAppGlobalModel.current.isHomeFabExpanded
+
+    /** Text for the shared FAB on 오늘 (3.1): "첫 일기 쓰기" / "이어 쓰기" / "쓰기". */
+    fun homeFabLabel(entries: List<Journal>, today: LocalDate = LocalDate.now()): String = when {
+        entries.isEmpty() -> "첫 일기 쓰기"
+        entries.any { it.day == today } -> "이어 쓰기"
+        else -> "쓰기"
+    }
 
     val label = if (isHome) homeFabLabel(journals) else "쓰기"
     ExtendedFloatingActionButton(
