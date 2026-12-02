@@ -162,9 +162,9 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun retestQuotaFailureBecomesKeyError() = runTest(dispatcher) {
+    fun retestInvalidKeyBecomesKeyError() = runTest(dispatcher) {
         connect()
-        testResult = AIKeyTestFailure.QUOTA_EXCEEDED
+        testResult = AIKeyTestFailure.INVALID_KEY
         viewModel.retestConnection()
         advanceUntilIdle()
 

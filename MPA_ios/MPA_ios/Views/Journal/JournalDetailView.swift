@@ -59,6 +59,7 @@ struct JournalDetailView: View {
     @State private var isDatePickerPresented = false
     @State private var pendingDay = Date.now
     @Environment(\.openURL) private var openURL
+    @Environment(\.isAIConnected) private var isAIConnected
 
     init(
         journal: Journal,
@@ -89,6 +90,9 @@ struct JournalDetailView: View {
     }
 
     private var journal: Journal { model.journal }
+
+    /// The connection says AI is usable and the entry was not stored as unavailable.
+    private var isAIAvailable: Bool { isAIConnected && model.isAIAvailable }
 
     /// The date replaces the title in the bar when there is no title or it has scrolled away.
     private var barTitle: String {
@@ -137,7 +141,7 @@ struct JournalDetailView: View {
 
     private var content: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if model.isAIAvailable {
+            if isAIAvailable {
                 keywordRow
             }
 
@@ -177,7 +181,7 @@ struct JournalDetailView: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier(AccessibilityID.AI.helpCard)
                 .padding(.top, 28)
-            } else if model.isAIAvailable {
+            } else if isAIAvailable {
                 JournalCommentCard(model: model)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier(AccessibilityID.AICard.journalComment)

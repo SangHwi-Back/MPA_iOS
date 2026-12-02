@@ -150,7 +150,7 @@ class RoutedAIGeneratorsTest {
     }
 
     @Test
-    fun quotaIsReported() = runTest {
+    fun quotaIsNotReported() = runTest {
         client.error = AIChatException.Reason.QUOTA_EXCEEDED
         val generator = home(AIRoute.ApiKey(client, AIEngine.GEMINI_API_KEY))
 
@@ -159,7 +159,7 @@ class RoutedAIGeneratorsTest {
                 generator.weeklySummary(listOf(a.id), AIEngine.GEMINI_API_KEY)
             }
         }
-        assertEquals(1, reports)
+        assertEquals(0, reports)
     }
 
     @Test
@@ -205,17 +205,22 @@ class RoutedAIGeneratorsTest {
     // ---- Route provider ----
 
     @Test
-    fun routeFollowsStoredKey() {
-        val store = InMemoryAIKeyStore()
-        val provider = KeyStoreAIRouteProvider(store, okhttp3.OkHttpClient())
+    fun routeFollowsConnection() {
+        val provider = AIConnectionRepository(
+            com.example.mpa_android.model.AIDeviceStateProvider { com.example.mpa_android.model.AIUnavailableReason.UNSUPPORTED },
+            InMemoryAIKeyStore(),
+            InMemoryOnDeviceAIPreferences(),
+            okhttp3.OkHttpClient(),
+            AIKeyRejections(),
+        )
         assertEquals(AIRoute.Device, provider.current())
 
-        store.save(StoredAIKey("sk-abcdefxyz", com.example.mpa_android.model.AIKeyConnection(
+        provider.saveConnection("sk-abcdefxyz", com.example.mpa_android.model.AIKeyConnection(
             com.example.mpa_android.model.AIProvider.OPENAI, "masked", 1, 1,
-        )))
+        ))
         assertEquals(AIEngine.OPENAI_API_KEY, (provider.current() as AIRoute.ApiKey).engine)
 
-        store.delete()
+        provider.disconnect()
         assertEquals(AIRoute.Device, provider.current())
     }
 }

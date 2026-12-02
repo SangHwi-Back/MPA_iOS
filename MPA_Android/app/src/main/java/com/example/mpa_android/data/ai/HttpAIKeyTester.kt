@@ -48,13 +48,13 @@ class HttpAIKeyTester(
 
         /**
          * Gemini answers a bad key with 400 (API_KEY_INVALID), OpenAI with 401.
-         * Server errors keep the current connection, like being offline.
+         * 429 means the key was accepted but is over its limit, so the key works (settings 4.2).
+         * Only the status code is read; the body differs between providers and can change.
          */
         fun failure(statusCode: Int): AIKeyTestFailure? = when (statusCode) {
-            in 200..299 -> null
+            in 200..299, 429 -> null
             400, 401, 403 -> AIKeyTestFailure.INVALID_KEY
-            429 -> AIKeyTestFailure.QUOTA_EXCEEDED
-            else -> AIKeyTestFailure.OFFLINE
+            else -> AIKeyTestFailure.FAILED
         }
     }
 }

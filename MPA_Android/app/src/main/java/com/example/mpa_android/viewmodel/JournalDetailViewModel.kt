@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mpa_android.data.JournalKeywordUpdater
 import com.example.mpa_android.data.JournalRepository
+import com.example.mpa_android.data.ai.AIConnectionRepository
 import com.example.mpa_android.model.AIFeedback
 import com.example.mpa_android.model.AIText
 import com.example.mpa_android.model.AnalysisState
@@ -64,9 +65,11 @@ data class JournalDetailUiState(
     val revealsCommentByWord: Boolean = false,
     /** The keyword whose sheet is open. */
     val presentedKeyword: String? = null,
+    /** From the AI connection (settings 4): on-device AI in use or a key connected. */
+    val isAIConnected: Boolean = true,
 ) {
     /** No on-device AI and no API key: the keyword row and the AI comment are hidden. */
-    val isAIAvailable: Boolean get() = journal?.analysisState != AnalysisState.Unavailable
+    val isAIAvailable: Boolean get() = isAIConnected && journal?.analysisState != AnalysisState.Unavailable
 
     val isSensitive: Boolean
         get() = journal?.let { JournalSensitiveContent.isSensitive(it.title + "\n" + it.body) } ?: false
@@ -94,12 +97,13 @@ class JournalDetailViewModel @Inject constructor(
     private val generator: JournalCommentGenerator,
     private val keywordUpdater: JournalKeywordUpdater,
     savedStateHandle: SavedStateHandle,
+    connections: AIConnectionRepository,
 ) : ViewModel() {
 
     private val journalId: String = checkNotNull(savedStateHandle[ARG_JOURNAL_ID])
     private val local = MutableStateFlow(LocalState())
 
-    val uiState: StateFlow<JournalDetailUiState> = combine(repository.journals, local) { all, state ->
+    val uiState: StateFlow<JournalDetailUiState> = combine(repository.journals, local, connections.state) { all, state, connection ->
         val journal = all.firstOrNull { it.id.toString() == journalId }
         JournalDetailUiState(
             journal = journal,
@@ -111,6 +115,7 @@ class JournalDetailViewModel @Inject constructor(
                 ?: JournalCommentPhase.Idle,
             revealsCommentByWord = state.revealsCommentByWord,
             presentedKeyword = state.presentedKeyword,
+            isAIConnected = connection.isAIAvailable,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, JournalDetailUiState())
 

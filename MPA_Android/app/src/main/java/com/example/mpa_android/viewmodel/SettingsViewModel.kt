@@ -3,13 +3,14 @@ package com.example.mpa_android.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.mpa_android.data.ai.AIConnectionRepository
 import com.example.mpa_android.data.ai.AIKeyRejections
 import com.example.mpa_android.data.ai.AIKeyStore
 import com.example.mpa_android.data.ai.InMemoryOnDeviceAIPreferences
 import com.example.mpa_android.data.ai.OnDeviceAIPreferences
-import com.example.mpa_android.data.ai.StoredAIKey
 import com.example.mpa_android.model.AIChangeRequest
 import com.example.mpa_android.model.AIChoice
+import com.example.mpa_android.model.AIConnectionSnapshot
 import com.example.mpa_android.model.AIConnectionState
 import com.example.mpa_android.model.AIConsentRecord
 import com.example.mpa_android.model.AIDeviceStateProvider
@@ -25,16 +26,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
 
 data class SettingsUiState(
-    /** Null when Gemini Nano can run. */
-    val deviceUnavailable: AIUnavailableReason? = AIUnavailableReason.UNSUPPORTED,
-    /** The "기기 내장 AI 사용" switch. Kept even while Gemini Nano is unavailable (2). */
-    val isOnDeviceEnabled: Boolean = false,
-    /** The saved key's connection, used or on standby. */
-    val keyConnection: AIKeyConnection? = null,
-    /** The provider rejected the saved key (expired or over quota). */
-    val isKeyRejected: Boolean = false,
+    /** Mirror of [AIConnectionRepository.state], the one source of the AI connection. */
+    val connection: AIConnectionSnapshot = AIConnectionSnapshot(),
     /** Shown as the "AI를 바꿀까요?" dialog while non-null. */
     val pendingAIChange: AIChangeRequest? = null,
     val isTurnOffDeviceConfirmPresented: Boolean = false,
@@ -60,6 +56,15 @@ data class SettingsUiState(
     val dailyReminderTime: String
         get() = if (dailyReminderEnabled) reminderTimeText(dailyReminderHour, dailyReminderMinute) else "꺼짐"
 
+    /** Null when Gemini Nano can run. */
+    val deviceUnavailable: AIUnavailableReason? get() = connection.deviceUnavailable
+
+    /** The "기기 내장 AI 사용" switch. Kept even while Gemini Nano is unavailable (2). */
+    val isOnDeviceEnabled: Boolean get() = connection.isOnDeviceEnabled
+
+    /** The saved key's connection, used or on standby. */
+    val keyConnection: AIKeyConnection? get() = connection.keyConnection
+
     val trimmedKey: String get() = apiKeyInput.trim()
 
     val hasKeyFormatError: Boolean
@@ -70,9 +75,9 @@ data class SettingsUiState(
 
     val showsKeyInput: Boolean get() = keyConnection == null || isEditingKey
 
-    val isDeviceAIAvailable: Boolean get() = deviceUnavailable == null
+    val isDeviceAIAvailable: Boolean get() = connection.isDeviceAIAvailable
 
-    val isDeviceAIActive: Boolean get() = isDeviceAIAvailable && isOnDeviceEnabled
+    val isDeviceAIActive: Boolean get() = connection.isDeviceAIActive
 
     /** Gemini Nano on with a saved key: the key is kept but not used (4.1b, 4.4 "대기 중"). */
     val isKeyOnStandby: Boolean get() = isDeviceAIActive && keyConnection != null
@@ -81,75 +86,66 @@ data class SettingsUiState(
     val isKeyInputLocked: Boolean get() = isDeviceAIActive
 
     /** The AI actually in use, derived from the device, the switch and the saved key (2). */
-    val aiConnection: AIConnectionState
-        get() = when {
-            isDeviceAIActive -> AIConnectionState.DeviceAI(hasStandbyKey = keyConnection != null)
-            keyConnection != null ->
-                if (isKeyRejected) AIConnectionState.KeyError(keyConnection) else AIConnectionState.Connected(keyConnection)
-            else -> AIConnectionState.NotConnected(deviceUnavailable ?: AIUnavailableReason.SWITCHED_OFF)
-        }
+    val aiConnection: AIConnectionState get() = connection.aiConnection
 
     val activeChoice: AIChoice?
         get() = when {
             isDeviceAIActive -> AIChoice.Device
-            keyConnection != null -> AIChoice.Key(keyConnection.provider)
-            else -> null
+            else -> keyConnection?.let { AIChoice.Key(it.provider) }
         }
 }
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val keyTester: AIKeyTester,
-    private val deviceState: AIDeviceStateProvider,
-    private val keyStore: AIKeyStore,
-    private val keyRejections: AIKeyRejections = AIKeyRejections(),
-    private val onDevice: OnDeviceAIPreferences = InMemoryOnDeviceAIPreferences(),
+    private val connections: AIConnectionRepository,
 ) : ViewModel() {
+
+    /** For previews and tests: a repository of its own, built from the same parts the app injects. */
+    constructor(
+        keyTester: AIKeyTester,
+        deviceState: AIDeviceStateProvider,
+        keyStore: AIKeyStore,
+        keyRejections: AIKeyRejections = AIKeyRejections(),
+        onDevice: OnDeviceAIPreferences = InMemoryOnDeviceAIPreferences(),
+    ) : this(keyTester, AIConnectionRepository(deviceState, keyStore, onDevice, OkHttpClient(), keyRejections))
 
     internal var now: () -> Long = System::currentTimeMillis
 
-    private val restored: StoredAIKey? = keyStore.load()
-
     private val _uiState = MutableStateFlow(
-        SettingsUiState(
-            deviceUnavailable = deviceState.current(),
-            isOnDeviceEnabled = onDevice.isEnabled,
-            keyConnection = restored?.connection,
-            consent = restored?.let { AIConsentRecord(it.connection.provider, it.connection.consentGrantedAtMillis) },
-        ),
+        connections.state.value.let { snapshot ->
+            SettingsUiState(
+                connection = snapshot,
+                consent = snapshot.keyConnection?.let { AIConsentRecord(it.provider, it.consentGrantedAtMillis) },
+            )
+        },
     )
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
-    private var connectedKey: String? = restored?.key
-
     init {
+        // Changes made elsewhere (a key rejected while writing AI text) arrive here.
         viewModelScope.launch {
-            keyRejections.events.collect { markKeyRejected() }
+            connections.state.collect { snapshot -> _uiState.update { it.copy(connection = snapshot) } }
         }
         refreshDeviceState()
+    }
+
+    /** Copies the repository now, so a change this view model made shows in the same frame. */
+    private fun syncConnection() {
+        _uiState.update { it.copy(connection = connections.state.value) }
     }
 
     /** Gemini Nano answers asynchronously, so the first frame uses the last known state. */
     fun refreshDeviceState() {
         viewModelScope.launch {
-            val reason = deviceState.refresh()
-            _uiState.update { it.copy(deviceUnavailable = reason) }
-            applyOnDeviceDefault()
+            connections.refreshDeviceState()
+            syncConnection()
         }
     }
 
-    /** First launch: on when Gemini Nano can run, off when it cannot, and on as soon as a download finishes (2). */
-    private fun applyOnDeviceDefault() {
-        if (onDevice.isDefaultApplied) return
-        val reason = _uiState.value.deviceUnavailable
-        if (reason == AIUnavailableReason.DOWNLOADING) return
-        setOnDeviceEnabled(reason == null)
-        onDevice.isDefaultApplied = true
-    }
-
     private fun setOnDeviceEnabled(enabled: Boolean) {
-        onDevice.isEnabled = enabled
-        _uiState.update { it.copy(isOnDeviceEnabled = enabled) }
+        connections.setOnDeviceEnabled(enabled)
+        syncConnection()
     }
 
     // ---- Device AI switch (4.1a, 4.5) ----
@@ -201,8 +197,8 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun markKeyRejected() {
-        if (_uiState.value.aiConnection !is AIConnectionState.Connected) return
-        _uiState.update { it.copy(isKeyRejected = true) }
+        connections.markKeyRejected()
+        syncConnection()
     }
 
     fun selectProvider(provider: AIProvider) {
@@ -257,23 +253,21 @@ class SettingsViewModel @Inject constructor(
     fun retestConnection() {
         val state = _uiState.value
         val connection = state.keyConnection ?: return
-        val key = connectedKey ?: return
+        val key = connections.connectedKey ?: return
         if (state.isRetesting) return
 
         _uiState.update { it.copy(isRetesting = true, testFailure = null) }
         viewModelScope.launch {
             val failure = keyTester.test(key, connection.provider)
-            val tested = connection.copy(lastTestedAtMillis = now())
-            if (failure == null) saveKey(StoredAIKey(key, tested))
+            // Only an invalid key changes the connection; offline and server errors keep it with a one-line note.
+            when (failure) {
+                null -> connections.saveConnection(key, connection.copy(lastTestedAtMillis = now()))
+                AIKeyTestFailure.OFFLINE, AIKeyTestFailure.FAILED -> Unit
+                AIKeyTestFailure.INVALID_KEY -> connections.markKeyRejected()
+            }
+            syncConnection()
             _uiState.update {
-                when (failure) {
-                    null -> it.copy(isRetesting = false, keyConnection = tested, isKeyRejected = false)
-                    AIKeyTestFailure.OFFLINE -> it.copy(isRetesting = false, testFailure = failure)
-                    AIKeyTestFailure.INVALID_KEY, AIKeyTestFailure.QUOTA_EXCEEDED -> it.copy(
-                        isRetesting = false,
-                        isKeyRejected = true,
-                    )
-                }
+                it.copy(isRetesting = false, testFailure = failure.takeIf { f -> f != AIKeyTestFailure.INVALID_KEY })
             }
         }
     }
@@ -287,12 +281,10 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun disconnect() {
-        keyStore.delete()
-        connectedKey = null
+        connections.disconnect()
         _uiState.update {
             it.copy(
-                keyConnection = null,
-                isKeyRejected = false,
+                connection = connections.state.value,
                 consent = null,
                 apiKeyInput = "",
                 isEditingKey = false,
@@ -334,25 +326,14 @@ class SettingsViewModel @Inject constructor(
     }
 
     private fun saveConnection(key: String, connection: AIKeyConnection) {
-        saveKey(StoredAIKey(key, connection))
-        connectedKey = key
+        connections.saveConnection(key, connection)
         _uiState.update {
             it.copy(
-                keyConnection = connection,
-                isKeyRejected = false,
+                connection = connections.state.value,
                 consent = AIConsentRecord(connection.provider, connection.consentGrantedAtMillis),
                 apiKeyInput = "",
                 isEditingKey = false,
             )
-        }
-    }
-
-    /** A failed save still connects for this launch. */
-    private fun saveKey(stored: StoredAIKey) {
-        try {
-            keyStore.save(stored)
-        } catch (e: Exception) {
-            // Never log the key.
         }
     }
 

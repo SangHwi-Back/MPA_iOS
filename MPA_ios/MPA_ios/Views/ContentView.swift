@@ -1,4 +1,6 @@
 //
+//  [NO AC]
+//
 //  ContentView.swift
 //  MPA_ios
 //
@@ -95,7 +97,7 @@ struct ContentView: View {
     @State private var isSettingsDetailPresented = false
     
     private var isAIAvailable: Bool {
-        HomeAIStatus(connection: settingsViewModel.aiConnection).isAvailable
+        settingsViewModel.connection.isAIAvailable
     }
 
     private func reselect(_ tab: ContentTab) {
@@ -131,6 +133,7 @@ struct ContentView: View {
             }
         }
         .environment(\.showModal, modalState)
+        .environment(\.isAIConnected, isAIAvailable)
         .onChange(of: settingsViewModel.aiConnection, initial: true) {
             homeViewModel.aiStatus = HomeAIStatus(connection: settingsViewModel.aiConnection)
         }

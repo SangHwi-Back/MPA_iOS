@@ -63,16 +63,16 @@ class HttpAIKeyTesterTest {
     }
 
     @Test
-    fun rateLimitIsQuotaExceeded() = runTest {
+    fun rateLimitMeansKeyWorks() = runTest {
         respond(429)
-        assertEquals(AIKeyTestFailure.QUOTA_EXCEEDED, tester.test("AIzaTEST", AIProvider.GEMINI))
+        assertEquals(null, tester.test("AIzaTEST", AIProvider.GEMINI))
     }
 
     @Test
-    fun serverErrorIsOffline() = runTest {
+    fun serverErrorIsFailed() = runTest {
         for (code in listOf(500, 503)) {
             respond(code)
-            assertEquals("status $code", AIKeyTestFailure.OFFLINE, tester.test("AIzaTEST", AIProvider.GEMINI))
+            assertEquals("status $code", AIKeyTestFailure.FAILED, tester.test("AIzaTEST", AIProvider.GEMINI))
         }
     }
 

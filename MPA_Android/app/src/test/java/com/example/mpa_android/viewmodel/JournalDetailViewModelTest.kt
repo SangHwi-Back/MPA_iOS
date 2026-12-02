@@ -7,6 +7,11 @@ import androidx.lifecycle.SavedStateHandle
 import kotlin.uuid.Uuid
 import com.example.mpa_android.data.JournalKeywordUpdater
 import com.example.mpa_android.data.JournalRepository
+import com.example.mpa_android.data.ai.AIConnectionRepository
+import com.example.mpa_android.data.ai.AIKeyRejections
+import com.example.mpa_android.data.ai.InMemoryAIKeyStore
+import com.example.mpa_android.data.ai.InMemoryOnDeviceAIPreferences
+import com.example.mpa_android.model.AIDeviceStateProvider
 import com.example.mpa_android.model.AIEngine
 import com.example.mpa_android.model.AIFeedback
 import com.example.mpa_android.model.AIText
@@ -27,6 +32,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -111,6 +117,14 @@ class JournalDetailViewModelTest {
             generator,
             JournalKeywordUpdater(repository, { _, _ -> emptyList() }, TestScope(dispatcher)),
             SavedStateHandle(mapOf(JournalDetailViewModel.ARG_JOURNAL_ID to entry.id.toString())),
+            // On-device AI in use, so the AI sections show unless a test says otherwise.
+            AIConnectionRepository(
+                AIDeviceStateProvider { null },
+                InMemoryAIKeyStore(),
+                InMemoryOnDeviceAIPreferences(isEnabled = true, isDefaultApplied = true),
+                OkHttpClient(),
+                AIKeyRejections(),
+            ),
         )
     }
 

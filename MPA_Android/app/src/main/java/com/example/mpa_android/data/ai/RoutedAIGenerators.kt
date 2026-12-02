@@ -3,8 +3,6 @@
 package com.example.mpa_android.data.ai
 
 import kotlin.uuid.Uuid
-import com.example.mpa_android.model.AIDeviceStateProvider
-import com.example.mpa_android.model.AIUnavailableReason
 import com.example.mpa_android.model.AIEngine
 import com.example.mpa_android.model.AIText
 import com.example.mpa_android.model.HomeAIGenerator
@@ -13,7 +11,6 @@ import com.example.mpa_android.model.JournalCommentGenerator
 import com.example.mpa_android.model.JournalKeyword
 import com.example.mpa_android.model.JournalKeywordGenerator
 import com.example.mpa_android.model.KeywordSource
-import com.example.mpa_android.model.engine
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
@@ -26,7 +23,6 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 
 // ---- Routing ----
 
@@ -37,30 +33,12 @@ sealed interface AIRoute {
     data class ApiKey(val client: AIChatClient, val engine: AIEngine) : AIRoute
 }
 
+/** Implemented by [AIConnectionRepository]. */
 fun interface AIRouteProvider {
     fun current(): AIRoute
 }
 
-/**
- * Reads the stored key on every request, so connecting, changing or disconnecting in Settings applies at once.
- * A key in keyError still routes to the provider, so a card that is opened again can find out the key works now.
- * While Gemini Nano is on and available, a saved key waits unused (settings 2).
- */
-class KeyStoreAIRouteProvider @Inject constructor(
-    private val keyStore: AIKeyStore,
-    private val client: OkHttpClient,
-    private val deviceState: AIDeviceStateProvider = AIDeviceStateProvider { AIUnavailableReason.UNSUPPORTED },
-    private val onDevice: OnDeviceAIPreferences = InMemoryOnDeviceAIPreferences(),
-) : AIRouteProvider {
-    override fun current(): AIRoute {
-        if (onDevice.isEnabled && deviceState.current() == null) return AIRoute.Device
-        val stored = keyStore.load() ?: return AIRoute.Device
-        val provider = stored.connection.provider
-        return AIRoute.ApiKey(provider.chatClient(stored.key, client), provider.engine)
-    }
-}
-
-/** The provider rejected the key (invalid, or over quota). Settings listens and switches to KeyError. */
+/** The provider rejected the key as invalid. The connection listens and switches to KeyError (settings 4). */
 @Singleton
 class AIKeyRejections @Inject constructor() {
     private val _events = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -95,11 +73,11 @@ fun interface AIJournalLookup {
 
 private suspend fun AIRouteProvider.resolve(): AIRoute = withContext(Dispatchers.IO) { current() }
 
-/** Runs the call and reports a rejected key before passing the error on. */
+/** Runs the call and reports an invalid key before passing the error on. Over quota is a call result, not a key error. */
 private suspend fun <T> AIKeyRejections.reporting(block: suspend () -> T): T = try {
     block()
 } catch (e: AIChatException) {
-    if (e.reason == AIChatException.Reason.INVALID_KEY || e.reason == AIChatException.Reason.QUOTA_EXCEEDED) report()
+    if (e.reason == AIChatException.Reason.INVALID_KEY) report()
     throw e
 }
 

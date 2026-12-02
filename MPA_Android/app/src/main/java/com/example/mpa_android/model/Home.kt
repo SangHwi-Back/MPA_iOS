@@ -1,41 +1,26 @@
 package com.example.mpa_android.model
 
+import com.example.mpa_android.data.ai.AIChatException
 import kotlin.uuid.Uuid
 import java.time.LocalDate
 import kotlin.time.Clock
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 
-/** What the AI cards on 오늘 can do right now (Part A 2, Part B 2). */
-sealed interface HomeAIStatus {
-    data class Available(override val engine: AIEngine) : HomeAIStatus
-    /** API key mode whose key was rejected. Cards show "내 API 키를 확인해 주세요". */
-    data class KeyError(override val engine: AIEngine) : HomeAIStatus
-    /** No on-device AI and no API key, or the model is still downloading ("일기 앱 모드"). */
-    data class Unavailable(val reason: AIUnavailableReason) : HomeAIStatus
-
-    val isAvailable: Boolean get() = this !is Unavailable
-
-    /** The warning button is for AI the user cannot use. Turning Gemini Nano off on purpose shows none (settings 2). */
-    val showsWarning: Boolean get() = this is Unavailable && reason != AIUnavailableReason.SWITCHED_OFF
-
-    val engine: AIEngine? get() = null
-
-    companion object {
-        fun from(connection: AIConnectionState, deviceEngine: AIEngine = AIEngine.GEMINI_NANO): HomeAIStatus =
-            when (connection) {
-                is AIConnectionState.NotConnected -> Unavailable(connection.reason)
-                is AIConnectionState.DeviceAI -> Available(deviceEngine)
-                is AIConnectionState.Connected -> Available(connection.connection.provider.engine)
-                is AIConnectionState.KeyError -> KeyError(connection.connection.provider.engine)
-            }
-    }
-}
-
 val AIProvider.engine: AIEngine
     get() = when (this) {
         AIProvider.GEMINI -> AIEngine.GEMINI_API_KEY
         AIProvider.OPENAI -> AIEngine.OPENAI_API_KEY
+    }
+
+/** One line in the warning dialog of a failed call (3.12). The response body is never read, so no retry time. */
+val AIChatException.Reason.homeAlertMessage: String
+    get() = when (this) {
+        AIChatException.Reason.INVALID_KEY -> "API 키가 올바르지 않아요."
+        AIChatException.Reason.QUOTA_EXCEEDED -> "AI 요청이 너무 많아요. 잠시 후 다시 시도해 주세요."
+        AIChatException.Reason.OFFLINE -> "인터넷에 연결되면 다시 시도해 주세요."
+        AIChatException.Reason.BLOCKED -> "AI가 이 내용에는 답하지 않았어요."
+        AIChatException.Reason.FAILED -> "AI 요청이 실패했어요. 잠시 후 다시 시도해 주세요."
     }
 
 /** Dialog title (3.12). Only the download case gets its own title. */
@@ -84,21 +69,6 @@ data class HomeWeekDay(
     val isToday: Boolean,
     val isFuture: Boolean,
 )
-
-/** State of one AI card (Part B 2). Failures are not stored; only [AIText] is cached. */
-sealed interface HomeAIPhase {
-    data object Idle : HomeAIPhase
-    data object Loading : HomeAIPhase
-    data class Loaded(override val text: AIText) : HomeAIPhase
-    data object Failed : HomeAIPhase
-    /** Three failures in a row today: "오늘은 쉬어 갈게요". */
-    data object Resting : HomeAIPhase
-    data object KeyError : HomeAIPhase
-    /** Recent entries look distressing: the help resource card replaces the advice. */
-    data object Sensitive : HomeAIPhase
-
-    val text: AIText? get() = null
-}
 
 /** Writes the AI texts on 오늘. */
 interface HomeAIGenerator {

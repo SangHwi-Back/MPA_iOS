@@ -20,8 +20,10 @@ struct MPA_iosApp: App {
 
     init() {
         let journalRepository = SwiftDataJournalRepository(context: Persistence.shared.container.mainContext)
-        let settingsViewModel = SettingsViewModel()
-        let routing = settingsViewModel.aiRouting
+        // The one source of the AI connection; settings changes it, the generators route through it.
+        let connection = AIConnectionStore()
+        let settingsViewModel = SettingsViewModel(connection: connection)
+        let routing = connection.routing
         
         _settingsViewModel = State(initialValue: settingsViewModel)
         _journalViewModel = State(initialValue: JournalViewModel(

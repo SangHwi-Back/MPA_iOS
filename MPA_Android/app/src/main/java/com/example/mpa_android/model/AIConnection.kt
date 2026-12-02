@@ -77,6 +77,37 @@ sealed interface AIConnectionState {
     data class KeyError(val connection: AIKeyConnection) : AIConnectionState
 }
 
+/**
+ * Everything the AI in use is decided from (settings 2). Owned by AIConnectionRepository;
+ * settings, home, journal detail and the AI routing all read this one value.
+ */
+data class AIConnectionSnapshot(
+    /** Null when the on-device AI can run. */
+    val deviceUnavailable: AIUnavailableReason? = AIUnavailableReason.UNSUPPORTED,
+    /** The "기기 내장 AI 사용" switch. Kept even while the on-device AI is unavailable. */
+    val isOnDeviceEnabled: Boolean = false,
+    /** The saved key's connection, used or on standby. */
+    val keyConnection: AIKeyConnection? = null,
+    /** The provider rejected the saved key. */
+    val isKeyRejected: Boolean = false,
+) {
+    val isDeviceAIAvailable: Boolean get() = deviceUnavailable == null
+
+    val isDeviceAIActive: Boolean get() = isDeviceAIAvailable && isOnDeviceEnabled
+
+    /** The AI actually in use. */
+    val aiConnection: AIConnectionState
+        get() = when {
+            isDeviceAIActive -> AIConnectionState.DeviceAI(hasStandbyKey = keyConnection != null)
+            keyConnection != null ->
+                if (isKeyRejected) AIConnectionState.KeyError(keyConnection) else AIConnectionState.Connected(keyConnection)
+            else -> AIConnectionState.NotConnected(deviceUnavailable ?: AIUnavailableReason.SWITCHED_OFF)
+        }
+
+    /** AI text can be asked for: on-device AI in use or a key connected (a rejected key included). */
+    val isAIAvailable: Boolean get() = aiConnection !is AIConnectionState.NotConnected
+}
+
 /** The key connection shown in the connection info section, if any. */
 val AIConnectionState.keyConnection: AIKeyConnection?
     get() = when (this) {
@@ -92,8 +123,9 @@ data class AIConsentRecord(
 
 enum class AIKeyTestFailure(val message: String) {
     INVALID_KEY("키가 올바르지 않아요"),
-    QUOTA_EXCEEDED("한도를 초과했어요"),
     OFFLINE("인터넷 연결을 확인해 주세요"),
+    /** Server error. A 429 is not a failure: the key was accepted (settings 4.2). */
+    FAILED("연결하지 못했어요. 잠시 후 다시 시도해 주세요"),
 }
 
 fun interface AIKeyTester {

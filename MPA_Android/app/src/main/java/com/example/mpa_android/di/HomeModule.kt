@@ -5,7 +5,7 @@ package com.example.mpa_android.di
 import com.example.mpa_android.data.ai.AIJournalLookup
 import com.example.mpa_android.data.ai.AIKeyRejections
 import com.example.mpa_android.data.ai.AIJournalSource
-import com.example.mpa_android.data.ai.KeyStoreAIRouteProvider
+import com.example.mpa_android.data.ai.AIConnectionRepository
 import com.example.mpa_android.data.ai.RoutedHomeAIGenerator
 import com.example.mpa_android.data.ai.AIRouteProvider
 import com.example.mpa_android.data.JournalRepository
@@ -23,7 +23,7 @@ object HomeModule {
 
     /** API key mode goes to the provider; Gemini Nano is not integrated yet, so the device side is the stub. */
     @Provides
-    fun provideAIRouteProvider(provider: KeyStoreAIRouteProvider): AIRouteProvider = provider
+    fun provideAIRouteProvider(repository: AIConnectionRepository): AIRouteProvider = repository
 
     @Provides
     fun provideAIJournalLookup(repository: JournalRepository): AIJournalLookup = AIJournalLookup { ids ->
