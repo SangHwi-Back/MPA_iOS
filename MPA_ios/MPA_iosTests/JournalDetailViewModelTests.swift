@@ -142,6 +142,36 @@ final class JournalDetailViewModelTests: XCTestCase {
         XCTAssertEqual(sut.journal.aiComment?.text, "다시")
     }
 
+    func testCommentFailureKeepsReason() async {
+        generator.result = .failure(AIChatError.quotaExceeded)
+        let sut = makeSUT(journal())
+
+        await sut.toggleComment()
+
+        XCTAssertEqual(sut.commentPhase, .failed)
+        XCTAssertEqual(sut.commentFailure, .quotaExceeded)
+    }
+
+    func testUnknownCommentErrorIsFailed() async {
+        generator.result = .failure(JournalCommentError.generationFailed)
+        let sut = makeSUT(journal())
+
+        await sut.toggleComment()
+
+        XCTAssertEqual(sut.commentFailure, .failed)
+    }
+
+    func testRetryClearsCommentFailure() async {
+        generator.result = .failure(AIChatError.offline)
+        let sut = makeSUT(journal())
+        await sut.toggleComment()
+
+        generator.result = .success(aiText("다시"))
+        await sut.generateComment()
+
+        XCTAssertNil(sut.commentFailure)
+    }
+
     func testFeedbackTogglesOff() {
         let sut = makeSUT(journal(aiComment: aiText()))
 

@@ -43,6 +43,8 @@ final class JournalDetailViewModel {
     /// Not remembered per entry: every visit starts collapsed.
     var isCommentExpanded: Bool
     private(set) var commentPhase: CommentPhase
+    /// Why the last AI comment request failed (3.8). A call result: never stored.
+    private(set) var commentFailure: AIChatError?
     /// True only right after a fresh generation, so the text fades in word by word once.
     private(set) var revealsCommentByWord = false
     /// The keyword whose sheet is open.
@@ -104,12 +106,14 @@ final class JournalDetailViewModel {
 
     func generateComment() async {
         commentPhase = .loading
+        commentFailure = nil
         do {
             let comment = try await generator.comment(journalID: journal.id, title: journal.title, body: journal.body)
             journal.aiComment = comment
             revealsCommentByWord = true
             commentPhase = .loaded(comment)
         } catch {
+            commentFailure = AIChatError(error)
             commentPhase = .failed
         }
     }

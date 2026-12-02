@@ -3,6 +3,9 @@
 
 package com.example.mpa_android.ui.view.journal
 
+import com.example.mpa_android.data.ai.AIChatException
+import com.example.mpa_android.model.keywordFailureMessage
+import com.example.mpa_android.model.commentFailureMessage
 import android.content.Intent
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedVisibility
@@ -428,7 +431,7 @@ private fun JournalDetailKeywordRow(state: JournalDetailUiState, onClick: (Strin
     Column(modifier = Modifier.padding(bottom = 24.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
-                JournalDetailKeywordRowContent(row, state.keywordStages, onClick)
+                JournalDetailKeywordRowContent(row, state.keywordFailure, state.keywordStages, onClick)
             }
             if (row.showsReload) {
                 IconButton(onClick = onReload, modifier = Modifier.testTag(TestTags.Detail.KEYWORDS_RELOAD)) {
@@ -453,13 +456,14 @@ private fun JournalDetailKeywordRow(state: JournalDetailUiState, onClick: (Strin
 @Composable
 private fun JournalDetailKeywordRowContent(
     row: JournalKeywordRow,
+    failure: AIChatException.Reason?,
     keywordStages: Map<String, Int>,
     onClick: (String) -> Unit,
 ) {
     when (row) {
         JournalKeywordRow.Hidden, JournalKeywordRow.Empty -> Unit
         JournalKeywordRow.Failed -> Text(
-            text = "키워드를 만들지 못했어요",
+            text = failure.keywordFailureMessage,
             style = MaterialTheme.typography.bodyMedium,
             color = MPAColor.TEXT_SECONDARY.color(),
             modifier = Modifier.testTag(TestTags.Detail.KEYWORDS_FAILED),
@@ -646,7 +650,7 @@ private fun JournalCommentCard(state: JournalDetailUiState, actions: JournalDeta
                     }
                     JournalCommentPhase.Failed -> {
                         Text(
-                            text = "AI 한마디를 만들지 못했어요.",
+                            text = state.commentFailure.commentFailureMessage,
                             fontSize = 15.sp,
                             color = MPAColor.TEXT_SECONDARY.color(),
                         )

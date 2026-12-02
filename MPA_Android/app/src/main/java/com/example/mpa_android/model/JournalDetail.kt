@@ -2,11 +2,36 @@
 
 package com.example.mpa_android.model
 
+import com.example.mpa_android.data.ai.AIChatException
 import kotlin.uuid.Uuid
 import java.time.LocalDate
 import kotlin.time.Clock
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
+
+/** The keyword failure line (journal 3.3). Null is a failure whose reason is not known any more. */
+val AIChatException.Reason?.keywordFailureMessage: String
+    get() = when (this) {
+        AIChatException.Reason.INVALID_KEY -> "API 키가 올바르지 않아 키워드를 만들지 못했어요"
+        AIChatException.Reason.QUOTA_EXCEEDED -> "AI 요청이 너무 많아요. 잠시 후 다시 불러와 주세요"
+        AIChatException.Reason.OFFLINE -> "인터넷에 연결되면 다시 불러와 주세요"
+        AIChatException.Reason.BLOCKED -> "AI가 이 일기에서는 키워드를 찾지 않았어요"
+        AIChatException.Reason.FAILED, null -> "키워드를 만들지 못했어요"
+    }
+
+/** The AI comment failure line (journal 3.8). */
+val AIChatException.Reason?.commentFailureMessage: String
+    get() = when (this) {
+        AIChatException.Reason.INVALID_KEY -> "API 키가 올바르지 않아 AI 한마디를 만들지 못했어요."
+        AIChatException.Reason.QUOTA_EXCEEDED -> "AI 요청이 너무 많아요. 잠시 후 다시 시도해 주세요."
+        AIChatException.Reason.OFFLINE -> "인터넷에 연결되면 다시 시도해 주세요."
+        AIChatException.Reason.BLOCKED -> "AI가 이 일기에는 답하지 않았어요."
+        AIChatException.Reason.FAILED, null -> "AI 한마디를 만들지 못했어요."
+    }
+
+/** The device AI and unexpected errors count as a plain failure (journal 3.3). */
+val Throwable.chatFailureReason: AIChatException.Reason
+    get() = (this as? AIChatException)?.reason ?: AIChatException.Reason.FAILED
 
 /** Number of principle color stages (0 = most recent … 4 = oldest). */
 const val PRINCIPLE_STAGE_COUNT = 5

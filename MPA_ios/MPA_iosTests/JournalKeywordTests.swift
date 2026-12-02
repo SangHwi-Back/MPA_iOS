@@ -109,6 +109,34 @@ struct JournalKeywordTests {
         #expect(journal.keywords.map(\.name) == ["기존"])
     }
 
+    @Test("reloadKeywords failure keeps the reason while the app runs")
+    func reloadKeywordsFailureKeepsReason() async {
+        let fake = FakeKeywordGenerator()
+        fake.error = AIChatError.quotaExceeded
+        let journal = Journal(keywords: [])
+        let viewModel = JournalViewModel(repository: InMemoryJournalRepository(journals: [journal]), keywordGenerator: fake)
+
+        await viewModel.reloadKeywords(for: journal)
+
+        #expect(viewModel.keywordFailures[journal.id] == .quotaExceeded)
+    }
+
+    @Test("reloadKeywords success clears the reason")
+    func reloadKeywordsSuccessClearsReason() async {
+        let fake = FakeKeywordGenerator()
+        fake.error = HomeAIError.generationFailed
+        let journal = Journal(keywords: [])
+        let viewModel = JournalViewModel(repository: InMemoryJournalRepository(journals: [journal]), keywordGenerator: fake)
+
+        await viewModel.reloadKeywords(for: journal)
+        #expect(viewModel.keywordFailures[journal.id] == .failed)
+
+        fake.error = nil
+        fake.result = [JournalKeyword(name: "산책", source: .ai, influence: 1)]
+        await viewModel.reloadKeywords(for: journal)
+        #expect(viewModel.keywordFailures[journal.id] == nil)
+    }
+
     // MARK: - RoutedJournalKeywordGenerator
 
     @Test("apiKey route parses chat reply into keywords")

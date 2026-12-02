@@ -245,7 +245,7 @@ struct JournalDetailView: View {
         case .hidden, .empty:
             EmptyView()
         case .failed:
-            Text("키워드를 만들지 못했어요")
+            Text(journalViewModel.keywordFailures[journal.id].keywordFailureMessage)
                 .font(.system(size: 15))
                 .foregroundStyle(Color.TEXT_SECONDARY)
                 .accessibilityIdentifier(AccessibilityID.Detail.keywordsFailed)
@@ -557,7 +557,7 @@ private struct JournalCommentCard: View {
             }
         case .failed:
             VStack(alignment: .leading, spacing: 8) {
-                Text("AI 한마디를 만들지 못했어요.")
+                Text(model.commentFailure.commentFailureMessage)
                     .font(.system(size: 15))
                     .foregroundStyle(Color.TEXT_SECONDARY)
                 Button("다시 시도") {

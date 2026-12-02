@@ -72,3 +72,36 @@ enum JournalSensitiveContent {
         return phrases.contains { compact.contains($0.replacingOccurrences(of: " ", with: "")) }
     }
 }
+
+// MARK: - Failure lines (journal 3.3)
+
+extension Optional where Wrapped == AIChatError {
+    /// The keyword failure line (3.3, 3.11). Nil is a failure whose reason is not known any more.
+    var keywordFailureMessage: String {
+        switch self {
+        case .invalidKey: return "API 키가 올바르지 않아 키워드를 만들지 못했어요"
+        case .quotaExceeded: return "AI 요청이 너무 많아요. 잠시 후 다시 불러와 주세요"
+        case .offline: return "인터넷에 연결되면 다시 불러와 주세요"
+        case .blocked: return "AI가 이 일기에서는 키워드를 찾지 않았어요"
+        case .failed, nil: return "키워드를 만들지 못했어요"
+        }
+    }
+
+    /// The AI comment failure line (3.8).
+    var commentFailureMessage: String {
+        switch self {
+        case .invalidKey: return "API 키가 올바르지 않아 AI 한마디를 만들지 못했어요."
+        case .quotaExceeded: return "AI 요청이 너무 많아요. 잠시 후 다시 시도해 주세요."
+        case .offline: return "인터넷에 연결되면 다시 시도해 주세요."
+        case .blocked: return "AI가 이 일기에는 답하지 않았어요."
+        case .failed, nil: return "AI 한마디를 만들지 못했어요."
+        }
+    }
+}
+
+extension AIChatError {
+    /// The device AI and unexpected errors count as a plain failure (3.3).
+    init(_ error: Error) {
+        self = error as? AIChatError ?? .failed
+    }
+}

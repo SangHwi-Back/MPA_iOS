@@ -2,6 +2,9 @@
 
 package com.example.mpa_android.ui.view.journal
 
+import com.example.mpa_android.data.ai.AIChatException
+import com.example.mpa_android.model.keywordFailureMessage
+import com.example.mpa_android.model.chatFailureReason
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -61,7 +64,8 @@ fun JournalEditorScreen(
     /** Keywords reloaded from the text being edited. Applied on save, dropped on leaving without saving. */
     var draftKeywords by remember { mutableStateOf<List<JournalKeyword>?>(null) }
     var isReloadingKeywords by remember { mutableStateOf(false) }
-    var keywordReloadFailed by remember { mutableStateOf(false) }
+    /** Why the last reload failed (3.11). Null while there is no failure. */
+    var keywordReloadFailure by remember { mutableStateOf<AIChatException.Reason?>(null) }
     var showDiscardDialog by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
@@ -86,14 +90,14 @@ fun JournalEditorScreen(
     /** Extracts keywords from the text as it is now. Stored only when the entry is saved. */
     fun reloadKeywords() {
         isReloadingKeywords = true
-        keywordReloadFailed = false
+        keywordReloadFailure = null
         scope.launch {
             try {
                 draftKeywords = viewModel.keywords(title, body)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                keywordReloadFailed = true
+                keywordReloadFailure = e.chatFailureReason
             }
             isReloadingKeywords = false
         }
@@ -165,7 +169,7 @@ fun JournalEditorScreen(
                     keywords = (draftKeywords ?: journal.visibleKeywords).map { it.name },
                     isReloading = isReloadingKeywords,
                     reloadEnabled = !isReloadingKeywords && !isEmpty,
-                    reloadFailed = keywordReloadFailed,
+                    reloadFailure = keywordReloadFailure,
                     onReload = ::reloadKeywords,
                 )
             }
@@ -371,7 +375,7 @@ private fun KeywordsSection(
     keywords: List<String>,
     isReloading: Boolean,
     reloadEnabled: Boolean,
-    reloadFailed: Boolean,
+    reloadFailure: AIChatException.Reason?,
     onReload: () -> Unit,
 ) {
     Column(modifier = Modifier.testTag(TestTags.Editor.KEYWORDS)) {
@@ -406,9 +410,9 @@ private fun KeywordsSection(
                 }
             }
         }
-        if (reloadFailed) {
+        if (reloadFailure != null) {
             Text(
-                text = "키워드를 만들지 못했어요",
+                text = reloadFailure.keywordFailureMessage,
                 style = MaterialTheme.typography.bodySmall,
                 color = MPAColor.TEXT_SECONDARY.color(),
                 modifier = Modifier.testTag(TestTags.Editor.KEYWORDS_FAILED),

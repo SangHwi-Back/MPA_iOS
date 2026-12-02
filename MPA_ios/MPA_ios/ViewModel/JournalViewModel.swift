@@ -279,14 +279,20 @@ final class JournalViewModel {
         Task { await reloadKeywords(for: journal) }
     }
 
+    /// Why the last extraction of an entry failed (3.3). A call result: kept only while the app runs,
+    /// never stored with the entry. Cleared when a reload starts.
+    private(set) var keywordFailures: [UUID: AIChatError] = [:]
+
     /// Replaces every keyword with a fresh extraction from the saved title and body.
     func reloadKeywords(for journal: Journal) async {
         guard journal.analysisState != .analyzing else { return }
+        keywordFailures[journal.id] = nil
         journal.analysisState = .analyzing
         save(journal)
         do {
             journal.replaceKeywords(try await keywords(title: journal.title, body: journal.body))
         } catch {
+            keywordFailures[journal.id] = AIChatError(error)
             journal.analysisState = .failed
         }
         save(journal)

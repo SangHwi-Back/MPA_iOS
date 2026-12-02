@@ -24,7 +24,8 @@ struct JournalEditorView: View {
     /// Keywords reloaded from the text being edited. Applied on save, dropped on leaving without saving.
     @State private var draftKeywords: [JournalKeyword]?
     @State private var isReloadingKeywords = false
-    @State private var keywordReloadFailed = false
+    /// Why the last reload failed (3.11). Nil while there is no failure.
+    @State private var keywordReloadFailure: AIChatError?
     @State private var isDiscardAlertPresented = false
     
     @Environment(JournalViewModel.self) private var journalViewModel
@@ -187,11 +188,11 @@ struct JournalEditorView: View {
     /// Extracts keywords from the text as it is now. Stored only when the entry is saved.
     private func reloadKeywords() async {
         isReloadingKeywords = true
-        keywordReloadFailed = false
+        keywordReloadFailure = nil
         do {
             draftKeywords = try await journalViewModel.keywords(title: title, body: bodyText)
         } catch {
-            keywordReloadFailed = true
+            keywordReloadFailure = AIChatError(error)
         }
         isReloadingKeywords = false
     }
@@ -295,8 +296,8 @@ struct JournalEditorView: View {
                 Spacer()
                 reloadKeywordsButton
             }
-            if keywordReloadFailed {
-                Text("키워드를 만들지 못했어요")
+            if let keywordReloadFailure {
+                Text(Optional(keywordReloadFailure).keywordFailureMessage)
                     .font(.caption)
                     .foregroundStyle(Color.TEXT_SECONDARY)
                     .accessibilityIdentifier(AccessibilityID.Editor.keywordsFailed)

@@ -8,6 +8,9 @@ import androidx.lifecycle.viewModelScope
 import com.example.mpa_android.data.JournalKeywordUpdater
 import com.example.mpa_android.data.JournalRepository
 import com.example.mpa_android.data.ai.AIConnectionRepository
+import com.example.mpa_android.data.ai.AIChatException
+import com.example.mpa_android.model.chatFailureReason
+import kotlin.coroutines.cancellation.CancellationException
 import com.example.mpa_android.model.AIFeedback
 import com.example.mpa_android.model.AIText
 import com.example.mpa_android.model.AnalysisState
@@ -67,6 +70,10 @@ data class JournalDetailUiState(
     val presentedKeyword: String? = null,
     /** From the AI connection (settings 4): on-device AI in use or a key connected. */
     val isAIConnected: Boolean = true,
+    /** Why the last keyword reload failed (3.3). Null when it is not known: the generic line is shown. */
+    val keywordFailure: AIChatException.Reason? = null,
+    /** Why the last AI comment request failed (3.8). */
+    val commentFailure: AIChatException.Reason? = null,
 ) {
     /** No on-device AI and no API key: the keyword row and the AI comment are hidden. */
     val isAIAvailable: Boolean get() = isAIConnected && journal?.analysisState != AnalysisState.Unavailable
@@ -89,6 +96,7 @@ private data class LocalState(
     val transientPhase: JournalCommentPhase? = null,
     val revealsCommentByWord: Boolean = false,
     val presentedKeyword: String? = null,
+    val commentFailure: AIChatException.Reason? = null,
 )
 
 @HiltViewModel
@@ -103,7 +111,9 @@ class JournalDetailViewModel @Inject constructor(
     private val journalId: String = checkNotNull(savedStateHandle[ARG_JOURNAL_ID])
     private val local = MutableStateFlow(LocalState())
 
-    val uiState: StateFlow<JournalDetailUiState> = combine(repository.journals, local, connections.state) { all, state, connection ->
+    val uiState: StateFlow<JournalDetailUiState> = combine(
+        repository.journals, local, connections.state, keywordUpdater.failures,
+    ) { all, state, connection, keywordFailures ->
         val journal = all.firstOrNull { it.id.toString() == journalId }
         JournalDetailUiState(
             journal = journal,
@@ -116,6 +126,8 @@ class JournalDetailViewModel @Inject constructor(
             revealsCommentByWord = state.revealsCommentByWord,
             presentedKeyword = state.presentedKeyword,
             isAIConnected = connection.isAIAvailable,
+            keywordFailure = journal?.let { keywordFailures[it.id] },
+            commentFailure = state.commentFailure,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, JournalDetailUiState())
 
@@ -129,11 +141,12 @@ class JournalDetailViewModel @Inject constructor(
 
     fun generateComment() {
         val journal = uiState.value.journal ?: return
-        local.update { it.copy(transientPhase = JournalCommentPhase.Loading, revealsCommentByWord = false) }
+        local.update { it.copy(transientPhase = JournalCommentPhase.Loading, revealsCommentByWord = false, commentFailure = null) }
         viewModelScope.launch {
-            val comment = runCatching { generator.comment(journal.id, journal.title, journal.body) }.getOrNull()
-            if (comment == null) {
-                local.update { it.copy(transientPhase = JournalCommentPhase.Failed) }
+            val result = runCatching { generator.comment(journal.id, journal.title, journal.body) }
+            val comment = result.getOrElse { error ->
+                if (error is CancellationException) throw error
+                local.update { it.copy(transientPhase = JournalCommentPhase.Failed, commentFailure = error.chatFailureReason) }
                 return@launch
             }
             save { it.copy(aiComment = comment) }

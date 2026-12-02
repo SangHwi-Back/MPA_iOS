@@ -7,6 +7,7 @@ import androidx.lifecycle.SavedStateHandle
 import kotlin.uuid.Uuid
 import com.example.mpa_android.data.JournalKeywordUpdater
 import com.example.mpa_android.data.JournalRepository
+import com.example.mpa_android.data.ai.AIChatException
 import com.example.mpa_android.data.ai.AIConnectionRepository
 import com.example.mpa_android.data.ai.AIKeyRejections
 import com.example.mpa_android.data.ai.InMemoryAIKeyStore
@@ -19,6 +20,7 @@ import com.example.mpa_android.model.AnalysisState
 import com.example.mpa_android.model.Journal
 import com.example.mpa_android.model.JournalCommentGenerator
 import com.example.mpa_android.model.JournalKeyword
+import com.example.mpa_android.model.JournalKeywordGenerator
 import com.example.mpa_android.model.KeywordSource
 import java.time.LocalDate
 import java.time.ZoneId
@@ -110,12 +112,16 @@ class JournalDetailViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun open(entry: Journal, others: List<Journal> = emptyList()) {
+    private fun open(
+        entry: Journal,
+        others: List<Journal> = emptyList(),
+        keywords: JournalKeywordGenerator = JournalKeywordGenerator { _, _ -> emptyList() },
+    ) {
         repository = DetailFakeRepository(listOf(entry) + others)
         viewModel = JournalDetailViewModel(
             repository,
             generator,
-            JournalKeywordUpdater(repository, { _, _ -> emptyList() }, TestScope(dispatcher)),
+            JournalKeywordUpdater(repository, keywords, TestScope(dispatcher)),
             SavedStateHandle(mapOf(JournalDetailViewModel.ARG_JOURNAL_ID to entry.id.toString())),
             // On-device AI in use, so the AI sections show unless a test says otherwise.
             AIConnectionRepository(
@@ -238,6 +244,55 @@ class JournalDetailViewModelTest {
         viewModel.generateComment()
         advanceUntilIdle()
         assertEquals(JournalCommentPhase.Loaded(aiText("다시")), state.commentPhase)
+    }
+
+    @Test
+    fun commentFailureKeepsReason() = runTest(dispatcher) {
+        generator.result = Result.failure(AIChatException(AIChatException.Reason.QUOTA_EXCEEDED))
+        open(journal())
+        advanceUntilIdle()
+
+        viewModel.toggleComment()
+        advanceUntilIdle()
+        assertEquals(JournalCommentPhase.Failed, state.commentPhase)
+        assertEquals(AIChatException.Reason.QUOTA_EXCEEDED, state.commentFailure)
+    }
+
+    @Test
+    fun unknownCommentErrorIsFailed() = runTest(dispatcher) {
+        generator.result = Result.failure(IllegalStateException("x"))
+        open(journal())
+        advanceUntilIdle()
+
+        viewModel.toggleComment()
+        advanceUntilIdle()
+        assertEquals(AIChatException.Reason.FAILED, state.commentFailure)
+    }
+
+    @Test
+    fun retryClearsCommentFailure() = runTest(dispatcher) {
+        generator.result = Result.failure(AIChatException(AIChatException.Reason.OFFLINE))
+        open(journal())
+        advanceUntilIdle()
+        viewModel.toggleComment()
+        advanceUntilIdle()
+
+        generator.result = Result.success(aiText("다시"))
+        viewModel.generateComment()
+        advanceUntilIdle()
+        assertNull(state.commentFailure)
+    }
+
+    @Test
+    fun keywordReloadFailureKeepsReason() = runTest(dispatcher) {
+        val entry = journal()
+        open(entry, keywords = JournalKeywordGenerator { _, _ -> throw AIChatException(AIChatException.Reason.OFFLINE) })
+        advanceUntilIdle()
+
+        viewModel.reloadKeywords()
+        advanceUntilIdle()
+        assertEquals(AIChatException.Reason.OFFLINE, state.keywordFailure)
+        assertEquals(JournalKeywordRow.Failed, state.keywordRow)
     }
 
     @Test
