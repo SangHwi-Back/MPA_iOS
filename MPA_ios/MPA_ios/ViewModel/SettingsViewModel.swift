@@ -201,7 +201,7 @@ final class SettingsViewModel {
     }
 
     var hasKeyFormatError: Bool {
-        !trimmedKey.isEmpty && !trimmedKey.hasPrefix(selectedProvider.keyPrefix)
+        !trimmedKey.isEmpty && !selectedProvider.keyPrefixes.contains(where: trimmedKey.hasPrefix)
     }
 
     var canTestConnection: Bool {

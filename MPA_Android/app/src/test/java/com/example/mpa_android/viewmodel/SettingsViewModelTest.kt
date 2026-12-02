@@ -78,6 +78,25 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun geminiAcceptsAuthKeyPrefix() {
+        viewModel.updateApiKey("AQ.Ab8xyz123")
+        assertFalse(state.hasKeyFormatError)
+        assertTrue(state.canTestConnection)
+    }
+
+    @Test
+    fun geminiRejectsAuthPrefixWithoutDot() {
+        viewModel.updateApiKey("AQAb8xyz123")
+        assertTrue(state.hasKeyFormatError)
+    }
+
+    @Test
+    fun keyHintListsAcceptedPrefixes() {
+        assertEquals("AQ. 또는 AIza로 시작하는 키", AIProvider.GEMINI.keyHint)
+        assertEquals("sk-로 시작하는 키", AIProvider.OPENAI.keyHint)
+    }
+
+    @Test
     fun firstConnectionAsksForConsent() {
         viewModel.updateApiKey(geminiKey)
         viewModel.startConnectionTest()

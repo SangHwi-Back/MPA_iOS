@@ -28,11 +28,17 @@ enum AIProvider: String, CaseIterable, Identifiable, Codable {
         }
     }
 
-    var keyPrefix: String {
+    /// Accepted key starts. AI Studio issues "AQ." auth keys since mid-2026; older "AIza" keys still work.
+    var keyPrefixes: [String] {
         switch self {
-        case .gemini: return "AIza"
-        case .openAI: return "sk-"
+        case .gemini: return ["AQ.", "AIza"]
+        case .openAI: return ["sk-"]
         }
+    }
+
+    /// Placeholder of the key field, e.g. "AQ. 또는 AIza로 시작하는 키".
+    var keyHint: String {
+        keyPrefixes.joined(separator: " 또는 ") + "로 시작하는 키"
     }
 
     var keyIssueURL: URL {

@@ -287,7 +287,7 @@ struct SettingsAIConnectionDetailView: View {
                 SecureField(
                     "API 키",
                     text: $viewModel.apiKeyInput,
-                    prompt: Text("\(viewModel.selectedProvider.keyPrefix)로 시작하는 키")
+                    prompt: Text(viewModel.selectedProvider.keyHint)
                         .foregroundStyle(Color.TEXT_TERTIARY)
                 )
                 .focused($isKeyFieldFocused)

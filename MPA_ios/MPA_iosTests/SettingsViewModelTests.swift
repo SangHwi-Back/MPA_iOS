@@ -63,6 +63,22 @@ final class SettingsViewModelTests: XCTestCase {
         XCTAssertFalse(sut.canTestConnection)
     }
 
+    func testGeminiAcceptsAuthKeyPrefix() {
+        sut.apiKeyInput = "AQ.Ab8xyz123"
+        XCTAssertFalse(sut.hasKeyFormatError)
+        XCTAssertTrue(sut.canTestConnection)
+    }
+
+    func testGeminiRejectsAuthPrefixWithoutDot() {
+        sut.apiKeyInput = "AQAb8xyz123"
+        XCTAssertTrue(sut.hasKeyFormatError)
+    }
+
+    func testKeyHintListsAcceptedPrefixes() {
+        XCTAssertEqual(AIProvider.gemini.keyHint, "AQ. 또는 AIza로 시작하는 키")
+        XCTAssertEqual(AIProvider.openAI.keyHint, "sk-로 시작하는 키")
+    }
+
     func testFirstConnectionAsksForConsent() async {
         sut.apiKeyInput = geminiKey
         await sut.startConnectionTest()

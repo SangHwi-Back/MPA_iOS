@@ -63,7 +63,7 @@ data class SettingsUiState(
     val trimmedKey: String get() = apiKeyInput.trim()
 
     val hasKeyFormatError: Boolean
-        get() = trimmedKey.isNotEmpty() && !trimmedKey.startsWith(selectedProvider.keyPrefix)
+        get() = trimmedKey.isNotEmpty() && selectedProvider.keyPrefixes.none { trimmedKey.startsWith(it) }
 
     val canTestConnection: Boolean
         get() = trimmedKey.isNotEmpty() && !hasKeyFormatError && !isTesting && !isKeyInputLocked

@@ -521,7 +521,7 @@ private fun KeyField(state: SettingsUiState, viewModel: SettingsViewModel) {
         visualTransformation = if (isKeyVisible) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
         supportingText = {
-            Text(errorMessage ?: "${state.selectedProvider.keyPrefix}로 시작하는 키")
+            Text(errorMessage ?: state.selectedProvider.keyHint)
         },
         trailingIcon = {
             Row {

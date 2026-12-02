@@ -6,11 +6,15 @@ import kotlin.time.Duration.Companion.milliseconds
 enum class AIProvider(
     val displayName: String,
     val companyName: String,
-    val keyPrefix: String,
+    /** Accepted key starts. AI Studio issues "AQ." auth keys since mid-2026; older "AIza" keys still work. */
+    val keyPrefixes: List<String>,
     val keyIssueUrl: String,
 ) {
-    GEMINI("Gemini", "Google", "AIza", "https://aistudio.google.com/apikey"),
-    OPENAI("OpenAI", "OpenAI", "sk-", "https://platform.openai.com/api-keys"),
+    GEMINI("Gemini", "Google", listOf("AQ.", "AIza"), "https://aistudio.google.com/apikey"),
+    OPENAI("OpenAI", "OpenAI", listOf("sk-"), "https://platform.openai.com/api-keys");
+
+    /** Placeholder of the key field, e.g. "AQ. 또는 AIza로 시작하는 키". */
+    val keyHint: String get() = keyPrefixes.joinToString(" 또는 ") + "로 시작하는 키"
 }
 
 enum class AIUnavailableReason(val message: String) {
