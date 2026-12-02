@@ -140,14 +140,15 @@ struct AIConsentRecord: Equatable {
 
 enum AIKeyTestFailure: Error, Equatable {
     case invalidKey
-    case quotaExceeded
     case offline
+    /// Server error. A 429 is not a failure: the key was accepted (settings 4.2).
+    case failed
 
     var message: String {
         switch self {
         case .invalidKey: return "키가 올바르지 않아요"
-        case .quotaExceeded: return "한도를 초과했어요"
         case .offline: return "인터넷 연결을 확인해 주세요"
+        case .failed: return "연결하지 못했어요. 잠시 후 다시 시도해 주세요"
         }
     }
 }

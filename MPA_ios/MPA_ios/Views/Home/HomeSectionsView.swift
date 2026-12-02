@@ -215,6 +215,10 @@ private struct HomeSurfaceCard: ViewModifier {
 
 struct HomeAdviceCard: View {
     let phase: HomeAIPhase
+    /// Recent entries look distressing: the help resource card replaces the advice.
+    let isSensitive: Bool
+    /// The key was rejected: the card asks to check it (Part B).
+    let isKeyError: Bool
     let sources: [Journal]
     let revealsByWord: Bool
     let onOpenSource: (Journal) -> Void
@@ -226,25 +230,16 @@ struct HomeAdviceCard: View {
     let onOpenHelpResources: () -> Void
 
     var body: some View {
-        switch phase {
-        case .sensitive:
+        if isSensitive {
             JournalHelpResourceCard(onCall: onCallHelp, onOpenResources: onOpenHelpResources)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier(AccessibilityID.AI.helpCard)
-        case .failed:
-            failure(message: "조언을 만들지 못했어요. 잠시 후 다시 시도해 주세요.", button: "다시 시도", action: onRetry)
-        case .resting:
-            Text("오늘은 쉬어 갈게요")
-                .font(.system(size: 15))
-                .foregroundStyle(Color.TEXT_SECONDARY)
-                .modifier(HomeAICardBackground(isNeutral: true))
-                .accessibilityIdentifier(AccessibilityID.AICard.homeAdvice)
-        case .keyError:
+        } else if isKeyError {
             VStack(alignment: .leading, spacing: 8) {
                 Text("내 API 키를 확인해 주세요")
                     .font(.system(size: 17, weight: .bold))
                     .foregroundStyle(Color.TEXT_PRIMARY)
-                Text("Gemini가 키를 받지 않았어요. 사용 한도를 넘었거나 키가 만료됐을 수 있어요.")
+                Text("Gemini가 키를 받지 않았어요. 키가 만료됐거나 올바르지 않을 수 있어요.")
                     .font(.system(size: 15))
                     .foregroundStyle(Color.TEXT_SECONDARY)
                     .fixedSize(horizontal: false, vertical: true)
@@ -256,8 +251,19 @@ struct HomeAdviceCard: View {
             .modifier(HomeAICardBackground(isNeutral: true))
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(AccessibilityID.AICard.homeAdvice)
-        case .idle, .loading, .loaded:
-            content
+        } else {
+            switch phase {
+            case .failed:
+                failure(message: "조언을 만들지 못했어요. 잠시 후 다시 시도해 주세요.", button: "다시 시도", action: onRetry)
+            case .resting:
+                Text("오늘은 쉬어 갈게요")
+                    .font(.system(size: 15))
+                    .foregroundStyle(Color.TEXT_SECONDARY)
+                    .modifier(HomeAICardBackground(isNeutral: true))
+                    .accessibilityIdentifier(AccessibilityID.AICard.homeAdvice)
+            case .idle, .loading, .loaded:
+                content
+            }
         }
     }
 

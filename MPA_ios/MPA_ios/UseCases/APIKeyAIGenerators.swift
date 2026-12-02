@@ -61,11 +61,9 @@ private func reportingKeyRejection<T>(_ routing: AIRouting, _ body: () async thr
     do {
         return try await body()
     } catch AIChatError.invalidKey {
+        // Only an invalid key changes the connection. Other failures are call results (settings 4).
         await routing.keyRejected()
         throw AIChatError.invalidKey
-    } catch AIChatError.quotaExceeded {
-        await routing.keyRejected()
-        throw AIChatError.quotaExceeded
     }
 }
 

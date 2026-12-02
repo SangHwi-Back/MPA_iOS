@@ -8,6 +8,8 @@
 import Foundation
 
 /// What the AI cards on 오늘 can do right now (Part A 2, Part B 2).
+/// The connection layer on 오늘: what AI the cards can use (Part A 2, Part B 2). Comes from settings only.
+/// Call results live in `HomeViewModel.chatFailure`.
 enum HomeAIStatus: Equatable {
     case available(AIEngine)
     /// API key mode whose key was rejected. Cards show "내 API 키를 확인해 주세요".
@@ -29,8 +31,8 @@ enum HomeAIStatus: Equatable {
         return true
     }
 
-    /// The warning button is for AI the user cannot use. Turning the device AI off on purpose shows none (2).
-    var showsWarning: Bool {
+    /// No AI to use (3.12). Turning the device AI off on purpose shows no warning (settings 2).
+    var showsUnavailableWarning: Bool {
         guard case .unavailable(let reason) = self else { return false }
         return reason != .switchedOff
     }
@@ -117,6 +119,8 @@ struct HomeWeekDay: Identifiable, Equatable {
 }
 
 /// State of one AI card (Part B 2). Failures are not stored; only `AIText` is cached.
+/// Progress of one AI call (Part B 2). The key error and the help card are not calls:
+/// the view reads them from the connection and the entries.
 enum HomeAIPhase: Equatable {
     case idle
     case loading
@@ -124,9 +128,6 @@ enum HomeAIPhase: Equatable {
     case failed
     /// Three failures in a row today: "오늘은 쉬어 갈게요".
     case resting
-    case keyError
-    /// Recent entries look distressing: the help resource card replaces the advice.
-    case sensitive
 
     var text: AIText? {
         if case .loaded(let text) = self { return text }
@@ -139,6 +140,19 @@ enum HomeAIError: Error {
 }
 
 /// Writes the AI texts on 오늘.
+extension AIChatError {
+    /// One line in the warning alert of a failed call (3.12). The response body is never read, so no retry time.
+    var homeAlertMessage: String {
+        switch self {
+        case .invalidKey: return "API 키가 올바르지 않아요."
+        case .quotaExceeded: return "AI 요청이 너무 많아요. 잠시 후 다시 시도해 주세요."
+        case .offline: return "인터넷에 연결되면 다시 시도해 주세요."
+        case .blocked: return "AI가 이 내용에는 답하지 않았어요."
+        case .failed: return "AI 요청이 실패했어요. 잠시 후 다시 시도해 주세요."
+        }
+    }
+}
+
 protocol HomeAIGenerating: Sendable {
     func advice(sourceIDs: [UUID], isShort: Bool, engine: AIEngine) async throws -> AIText
     func writingPrompt(engine: AIEngine) async throws -> String

@@ -182,6 +182,7 @@ final class HomeViewModelTests: XCTestCase {
 
         await model.generateAdvice()
 
-        XCTAssertEqual(model.advicePhase, .sensitive)
+        XCTAssertTrue(model.isSensitive)
+        XCTAssertEqual(model.advicePhase, .idle)
     }
 }

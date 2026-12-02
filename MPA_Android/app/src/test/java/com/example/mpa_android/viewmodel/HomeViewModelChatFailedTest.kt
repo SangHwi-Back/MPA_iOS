@@ -25,6 +25,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 
@@ -73,7 +74,7 @@ class HomeViewModelChatFailedTest {
         generator.prompt = Result.failure(AIChatException(AIChatException.Reason.QUOTA_EXCEEDED))
         open()
 
-        assertEquals(HomeAIStatus.ChatFailed(AIChatException.Reason.QUOTA_EXCEEDED, AIEngine.GEMINI_NANO), state.aiStatus)
+        assertEquals(AIChatException.Reason.QUOTA_EXCEEDED, state.chatFailure)
         assertEquals(HomeAIPhase.Failed, state.advicePhase)
     }
 
@@ -83,7 +84,7 @@ class HomeViewModelChatFailedTest {
         generator.prompt = Result.failure(IllegalStateException())
         open()
 
-        assertEquals(HomeAIStatus.ChatFailed(AIChatException.Reason.FAILED, AIEngine.GEMINI_NANO), state.aiStatus)
+        assertEquals(AIChatException.Reason.FAILED, state.chatFailure)
     }
 
     @Test
@@ -95,7 +96,7 @@ class HomeViewModelChatFailedTest {
         viewModel.generateAdvice()
         advanceUntilIdle()
 
-        assertEquals(HomeAIStatus.Available(AIEngine.GEMINI_NANO), state.aiStatus)
+        assertNull(state.chatFailure)
     }
 
     @Test
@@ -108,19 +109,22 @@ class HomeViewModelChatFailedTest {
         viewModel.setAIStatus(HomeAIStatus.KeyError(AIEngine.GEMINI_NANO))
         advanceUntilIdle()
 
+        assertNull(state.chatFailure)
         assertEquals(HomeAIStatus.KeyError(AIEngine.GEMINI_NANO), state.aiStatus)
     }
 
     @Test
-    fun invalidKeyStaysThroughKeyError() = runTest(dispatcher) {
+    fun invalidKeyShowsKeyErrorWarning() = runTest(dispatcher) {
         generator.advice = Result.failure(AIChatException(AIChatException.Reason.INVALID_KEY))
         generator.prompt = Result.failure(AIChatException(AIChatException.Reason.INVALID_KEY))
         open()
 
+        generator.prompt = Result.success("질문")
         viewModel.setAIStatus(HomeAIStatus.KeyError(AIEngine.GEMINI_NANO))
         advanceUntilIdle()
 
-        assertEquals(HomeAIStatus.ChatFailed(AIChatException.Reason.INVALID_KEY, AIEngine.GEMINI_NANO), state.aiStatus)
-        assertEquals(HomeAIPhase.KeyError, state.advicePhase)
+        assertNull(state.chatFailure)
+        assertEquals(AIChatException.Reason.INVALID_KEY, state.warningReason)
+        assertEquals(HomeAIPhase.Idle, state.advicePhase)
     }
 }

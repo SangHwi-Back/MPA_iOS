@@ -237,14 +237,15 @@ final class SettingsViewModel {
         defer { isRetesting = false }
         testFailure = nil
 
-        switch await keyTester.test(key: key, provider: current.provider) {
+        let failure = await keyTester.test(key: key, provider: current.provider)
+        switch failure {
         case nil:
             var updated = current
             updated.lastTestedAt = now()
             connection.saveConnection(key: key, connection: updated)
-        case .offline:
-            testFailure = .offline
-        case .invalidKey, .quotaExceeded:
+        case .offline, .failed:
+            testFailure = failure
+        case .invalidKey:
             connection.markKeyRejected()
         }
     }

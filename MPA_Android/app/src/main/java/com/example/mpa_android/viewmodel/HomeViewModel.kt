@@ -7,7 +7,6 @@ import androidx.lifecycle.viewModelScope
 import kotlin.uuid.Uuid
 import com.example.mpa_android.data.JournalRepository
 import com.example.mpa_android.data.ai.AIChatException
-import com.example.mpa_android.model.AIEngine
 import com.example.mpa_android.model.AIFeedback
 import com.example.mpa_android.model.AIText
 import com.example.mpa_android.model.HomeAIGenerator
@@ -47,6 +46,8 @@ import kotlin.coroutines.cancellation.CancellationException
 data class HomeUiState(
     val entries: List<Journal> = emptyList(),
     val aiStatus: HomeAIStatus = HomeAIStatus.Available(com.example.mpa_android.model.AIEngine.GEMINI_NANO),
+    /** Why the last AI call on 오늘 failed (3.12). A call result: never saved, cleared by a success or a connection change. */
+    val chatFailure: AIChatException.Reason? = null,
     val now: LocalDateTime = LocalDateTime.now(),
     val advicePhase: HomeAIPhase = HomeAIPhase.Idle,
     val promptPhase: HomeAIPhase = HomeAIPhase.Idle,
@@ -103,6 +104,12 @@ data class HomeUiState(
         get() = HomeViewModel.newestFirst(entries).take(HomeViewModel.MAX_ADVICE_SOURCES)
             .any { JournalSensitiveContent.isSensitive(it.title + " " + it.body) }
 
+    /** What the warning button shows (3.12): a failed call first, then a rejected key. Null for none or no AI. */
+    val warningReason: AIChatException.Reason?
+        get() = chatFailure ?: AIChatException.Reason.INVALID_KEY.takeIf { aiStatus is HomeAIStatus.KeyError }
+
+    val showsWarning: Boolean get() = warningReason != null || aiStatus.showsUnavailableWarning
+
     /** Entries a text was based on, oldest first (3.4). */
     fun sources(text: AIText?): List<Journal> =
         text?.sourceJournalIds.orEmpty()
@@ -120,9 +127,6 @@ class HomeViewModel @Inject constructor(
     private var adviceFailures = 0
     private var summaryFailures = 0
 
-    /** The connection layer from settings. [HomeUiState.aiStatus] shows it unless the last call failed (3.12). */
-    private var connectionStatus: HomeAIStatus = HomeUiState().aiStatus
-
     val uiState: StateFlow<HomeUiState> = combine(repository.journals, local) { journals, state ->
         state.copy(entries = journals)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, HomeUiState())
@@ -134,7 +138,7 @@ class HomeViewModel @Inject constructor(
                 local.update { state ->
                     state.copy(
                         now = LocalDateTime.now(),
-                        advicePhase = if (state.advicePhase is HomeAIPhase.Loaded || state.advicePhase == HomeAIPhase.Sensitive) HomeAIPhase.Idle else state.advicePhase,
+                        advicePhase = if (state.advicePhase is HomeAIPhase.Loaded) HomeAIPhase.Idle else state.advicePhase,
                         summaryPhase = if (state.summaryPhase is HomeAIPhase.Loaded) HomeAIPhase.Idle else state.summaryPhase,
                     )
                 }
@@ -143,20 +147,15 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    /**
-     * A connection change clears a failed call, except an invalid key: the connection becomes KeyError
-     * and the button keeps saying "키 에러" (3.12).
-     */
+    /** A connection change clears a failed call (3.12). An invalid key comes back here as KeyError. */
     fun setAIStatus(status: HomeAIStatus) {
-        if (connectionStatus == status) return
-        connectionStatus = status
+        if (local.value.aiStatus == status) return
         adviceFailures = 0
         summaryFailures = 0
         local.update {
-            val failure = it.aiStatus as? HomeAIStatus.ChatFailed
-            val keepsKeyFailure = status is HomeAIStatus.KeyError && failure?.reason == AIChatException.Reason.INVALID_KEY
             it.copy(
-                aiStatus = if (keepsKeyFailure) failure else status,
+                aiStatus = status,
+                chatFailure = null,
                 advicePhase = HomeAIPhase.Idle,
                 promptPhase = HomeAIPhase.Idle,
                 summaryPhase = HomeAIPhase.Idle,
@@ -182,16 +181,9 @@ class HomeViewModel @Inject constructor(
 
     fun generateAdvice() {
         val state = current
-        if (state.isSensitive) {
-            local.update { it.copy(advicePhase = HomeAIPhase.Sensitive) }
-            return
-        }
-        val status = connectionStatus
-        val engine = status.engine ?: return
-        if (status is HomeAIStatus.KeyError) {
-            local.update { it.copy(advicePhase = HomeAIPhase.KeyError) }
-            return
-        }
+        // The help card and the key error card replace the advice, so nothing is asked for (3.3, Part B).
+        if (state.isSensitive || state.aiStatus is HomeAIStatus.KeyError) return
+        val engine = state.aiStatus.engine ?: return
         local.update { it.copy(advicePhase = HomeAIPhase.Loading, revealsAdviceByWord = false) }
         viewModelScope.launch {
             runCatching {
@@ -199,7 +191,7 @@ class HomeViewModel @Inject constructor(
             }.onSuccess { text ->
                 adviceFailures = 0
                 local.update {
-                    it.copy(advicePhase = HomeAIPhase.Loaded(text), revealsAdviceByWord = true, aiStatus = cleared(it.aiStatus))
+                    it.copy(advicePhase = HomeAIPhase.Loaded(text), revealsAdviceByWord = true, chatFailure = null)
                 }
             }.onFailure { error ->
                 if (error is CancellationException) return@onFailure
@@ -207,7 +199,7 @@ class HomeViewModel @Inject constructor(
                 local.update {
                     it.copy(
                         advicePhase = if (adviceFailures >= MAX_FAILURES) HomeAIPhase.Resting else HomeAIPhase.Failed,
-                        aiStatus = chatFailed(error, engine),
+                        chatFailure = failureReason(error),
                     )
                 }
             }
@@ -226,21 +218,21 @@ class HomeViewModel @Inject constructor(
 
     /** "다른 질문": only the question is regenerated (3.6). */
     fun nextPrompt() {
-        val engine = connectionStatus.engine ?: return
+        val engine = current.aiStatus.engine ?: return
         val previous = local.value.promptPhase
         local.update { it.copy(promptPhase = HomeAIPhase.Loading) }
         viewModelScope.launch {
             runCatching { generator.writingPrompt(engine) }
                 .onSuccess { prompt ->
                     val text = AIText(text = prompt, engine = engine, generatedAt = Clock.System.now())
-                    local.update { it.copy(promptPhase = HomeAIPhase.Loaded(text), aiStatus = cleared(it.aiStatus)) }
+                    local.update { it.copy(promptPhase = HomeAIPhase.Loaded(text), chatFailure = null) }
                 }
                 .onFailure { error ->
                     if (error is CancellationException) return@onFailure
                     local.update {
                         it.copy(
                             promptPhase = if (previous is HomeAIPhase.Loaded) previous else HomeAIPhase.Failed,
-                            aiStatus = chatFailed(error, engine),
+                            chatFailure = failureReason(error),
                         )
                     }
                 }
@@ -249,17 +241,14 @@ class HomeViewModel @Inject constructor(
 
     fun generateSummary() {
         val state = current
-        val engine = connectionStatus.engine ?: return
-        if (connectionStatus is HomeAIStatus.KeyError) {
-            local.update { it.copy(summaryPhase = HomeAIPhase.KeyError) }
-            return
-        }
+        if (state.aiStatus is HomeAIStatus.KeyError) return
+        val engine = state.aiStatus.engine ?: return
         local.update { it.copy(summaryPhase = HomeAIPhase.Loading) }
         viewModelScope.launch {
             runCatching { generator.weeklySummary(state.thisWeekEntries.map { it.id }, engine) }
                 .onSuccess { text ->
                     summaryFailures = 0
-                    local.update { it.copy(summaryPhase = HomeAIPhase.Loaded(text), aiStatus = cleared(it.aiStatus)) }
+                    local.update { it.copy(summaryPhase = HomeAIPhase.Loaded(text), chatFailure = null) }
                 }
                 .onFailure { error ->
                     if (error is CancellationException) return@onFailure
@@ -267,19 +256,15 @@ class HomeViewModel @Inject constructor(
                     local.update {
                         it.copy(
                             summaryPhase = if (summaryFailures >= MAX_FAILURES) HomeAIPhase.Resting else HomeAIPhase.Failed,
-                            aiStatus = chatFailed(error, engine),
+                            chatFailure = failureReason(error),
                         )
                     }
                 }
         }
     }
 
-    /** Device AI and unexpected errors count as a plain failure (3.12). */
-    private fun chatFailed(error: Throwable, engine: AIEngine) =
-        HomeAIStatus.ChatFailed((error as? AIChatException)?.reason ?: AIChatException.Reason.FAILED, engine)
-
-    /** A successful call ends the failure; the last result wins when calls overlap. */
-    private fun cleared(status: HomeAIStatus) = if (status is HomeAIStatus.ChatFailed) connectionStatus else status
+    /** Device AI and unexpected errors count as a plain failure (3.12). The last result wins when calls overlap. */
+    private fun failureReason(error: Throwable) = (error as? AIChatException)?.reason ?: AIChatException.Reason.FAILED
 
     fun toggleSummary() = local.update { it.copy(isSummaryExpanded = !it.isSummaryExpanded) }
 

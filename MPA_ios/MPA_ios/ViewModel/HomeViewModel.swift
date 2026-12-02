@@ -41,6 +41,9 @@ final class HomeViewModel {
     // MARK: AI cards
 
     private(set) var advicePhase: HomeAIPhase
+    /// Why the last AI call on 오늘 failed (3.12). A call result: never saved,
+    /// cleared by a success or a connection change. The last result wins when calls overlap.
+    private(set) var chatFailure: AIChatError?
     private(set) var promptPhase: HomeAIPhase
     private(set) var writingPrompt: String?
     private(set) var summaryPhase: HomeAIPhase
@@ -90,6 +93,20 @@ final class HomeViewModel {
     }
 
     // MARK: - Derived state
+
+    /// What the warning button shows (3.12): a failed call first, then a rejected key. Nil for none or no AI.
+    var warningReason: AIChatError? {
+        if let chatFailure { return chatFailure }
+        if case .keyError = aiStatus { return .invalidKey }
+        return nil
+    }
+
+    var showsWarning: Bool { warningReason != nil || aiStatus.showsUnavailableWarning }
+
+    var isKeyError: Bool {
+        if case .keyError = aiStatus { return true }
+        return false
+    }
 
     var today: Date { calendar.startOfDay(for: now) }
 
@@ -185,9 +202,8 @@ final class HomeViewModel {
     }
 
     func generateAdvice() async {
-        if isSensitive { advicePhase = .sensitive; return }
-        guard let engine = aiStatus.engine else { return }
-        if case .keyError = aiStatus { advicePhase = .keyError; return }
+        // The help card and the key error card replace the advice, so nothing is asked for (3.3, Part B).
+        guard !isSensitive, !isKeyError, let engine = aiStatus.engine else { return }
         advicePhase = .loading
         do {
             let text = try await generator.advice(
@@ -198,7 +214,9 @@ final class HomeViewModel {
             adviceFailures = 0
             revealsAdviceByWord = true
             advicePhase = .loaded(text)
+            chatFailure = nil
         } catch {
+            recordFailure(error)
             adviceFailures += 1
             advicePhase = adviceFailures >= Self.maxFailures ? .resting : .failed
         }
@@ -225,26 +243,36 @@ final class HomeViewModel {
             let prompt = try await generator.writingPrompt(engine: engine)
             writingPrompt = prompt
             promptPhase = .loaded(AIText(text: prompt, engine: engine, generatedAt: .now, sourceJournalIDs: [], feedback: nil))
+            chatFailure = nil
         } catch {
+            recordFailure(error)
             promptPhase = writingPrompt == nil ? .failed : promptPhase
         }
     }
 
     func generateSummary() async {
-        guard let engine = aiStatus.engine else { return }
-        if case .keyError = aiStatus { summaryPhase = .keyError; return }
+        guard !isKeyError, let engine = aiStatus.engine else { return }
         summaryPhase = .loading
         do {
             let text = try await generator.weeklySummary(sourceIDs: thisWeekEntries.map(\.id), engine: engine)
             summaryFailures = 0
             summaryPhase = .loaded(text)
+            chatFailure = nil
         } catch {
+            recordFailure(error)
             summaryFailures += 1
             summaryPhase = summaryFailures >= Self.maxFailures ? .resting : .failed
         }
     }
 
+    /// The device AI and unexpected errors count as a plain failure (3.12). A cancelled call says nothing.
+    private func recordFailure(_ error: Error) {
+        if error is CancellationError { return }
+        chatFailure = error as? AIChatError ?? .failed
+    }
+
     private func resetAI() {
+        chatFailure = nil
         advicePhase = .idle
         promptPhase = .idle
         summaryPhase = .idle
@@ -259,7 +287,6 @@ final class HomeViewModel {
         guard ids != knownEntryIDs else { return }
         knownEntryIDs = ids
         if case .loaded = advicePhase { advicePhase = .idle }
-        if case .sensitive = advicePhase { advicePhase = .idle }
         if case .loaded = summaryPhase { summaryPhase = .idle }
     }
 

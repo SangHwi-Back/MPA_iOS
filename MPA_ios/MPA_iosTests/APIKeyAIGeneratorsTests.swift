@@ -150,7 +150,7 @@ final class APIKeyAIGeneratorsTests: XCTestCase {
         XCTAssertEqual(rejected.value, 1)
     }
 
-    func testQuotaIsReported() async {
+    func testQuotaIsNotReported() async {
         let rejected = Counter()
         client.error = .quotaExceeded
         let generator = home(.apiKey(client, .geminiAPIKey), rejected: rejected)
@@ -158,7 +158,7 @@ final class APIKeyAIGeneratorsTests: XCTestCase {
         await assertThrows(.quotaExceeded) {
             _ = try await generator.weeklySummary(sourceIDs: [a.id], engine: .geminiAPIKey)
         }
-        XCTAssertEqual(rejected.value, 1)
+        XCTAssertEqual(rejected.value, 0)
     }
 
     func testOfflineIsNotReported() async {

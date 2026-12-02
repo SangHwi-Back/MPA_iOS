@@ -46,13 +46,13 @@ struct HTTPAIKeyTester: AIKeyTesting {
     }
 
     /// Gemini answers a bad key with 400 (API_KEY_INVALID), OpenAI with 401.
-    /// Server errors keep the current connection, like being offline.
+    /// A 429 means the key was accepted and only the quota ran out, so it counts as working (settings 4.2).
+    /// The response body is never read.
     static func failure(statusCode: Int) -> AIKeyTestFailure? {
         switch statusCode {
-        case 200..<300: return nil
+        case 200..<300, 429: return nil
         case 400, 401, 403: return .invalidKey
-        case 429: return .quotaExceeded
-        default: return .offline
+        default: return .failed
         }
     }
 }

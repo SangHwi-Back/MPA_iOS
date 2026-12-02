@@ -19,6 +19,8 @@ struct HomeContentAdviceCard: View {
     var body: some View {
         HomeAdviceCard(
             phase: homeViewModel.advicePhase,
+            isSensitive: homeViewModel.isSensitive,
+            isKeyError: homeViewModel.isKeyError,
             sources: homeViewModel.advicePhase.text.map(homeViewModel.sources(of:)) ?? [],
             revealsByWord: homeViewModel.revealsAdviceByWord,
             onOpenSource: onOpenEntry,

@@ -82,17 +82,17 @@ final class HTTPAIKeyTesterTests: XCTestCase {
         }
     }
 
-    func testRateLimitIsQuotaExceeded() async {
+    func testRateLimitMeansKeyWorks() async {
         respond(429)
         let result = await sut.test(key: "AIzaTEST", provider: .gemini)
-        XCTAssertEqual(result, .quotaExceeded)
+        XCTAssertNil(result)
     }
 
-    func testServerErrorIsOffline() async {
+    func testServerErrorIsFailed() async {
         for status in [500, 503] {
             respond(status)
             let result = await sut.test(key: "AIzaTEST", provider: .gemini)
-            XCTAssertEqual(result, .offline, "status \(status)")
+            XCTAssertEqual(result, .failed, "status \(status)")
         }
     }
 

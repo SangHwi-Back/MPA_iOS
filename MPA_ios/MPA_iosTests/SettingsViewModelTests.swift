@@ -137,9 +137,9 @@ final class SettingsViewModelTests: XCTestCase {
         XCTAssertTrue(sut.isConsentPresented)
     }
 
-    func testRetestQuotaFailureBecomesKeyError() async {
+    func testRetestInvalidKeyBecomesKeyError() async {
         await connect()
-        tester.result = .quotaExceeded
+        tester.result = .invalidKey
         await sut.retestConnection()
 
         guard case .keyError = sut.aiConnection else {

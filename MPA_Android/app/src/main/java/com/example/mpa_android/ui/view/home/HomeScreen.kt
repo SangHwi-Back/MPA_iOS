@@ -188,7 +188,7 @@ fun HomeScreen(
                 scrollBehavior = { TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState()) },
                 leadingSection = {},
                 trailingSection = {
-                    AnimatedVisibility(visible = state.aiStatus.showsWarning, enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
+                    AnimatedVisibility(visible = state.showsWarning, enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
                         HomeWarningButton { viewModel.setAlertPresented(true) }
                     }
                 },
@@ -320,7 +320,7 @@ private fun HomeContent(
 private fun HomePreviewHeader(state: HomeUiState) {
     Column {
         Row(Modifier.fillMaxWidth().height(56.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            if (state.aiStatus.showsWarning) HomeWarningButton {}
+            if (state.showsWarning) HomeWarningButton {}
         }
         Text(
             text = state.greeting,
@@ -408,29 +408,30 @@ private fun FeedbackIcon(iconRes: Int, label: String, modifier: Modifier = Modif
 private fun AdviceCard(state: HomeUiState, actions: HomeActions, modelActions: HomeModelActions) {
     val context = LocalContext.current
     val view = LocalView.current
-    when (val phase = state.advicePhase) {
-        HomeAIPhase.Sensitive -> JournalHelpResourceCard(
+    val phase = state.advicePhase
+    when {
+        state.isSensitive -> JournalHelpResourceCard(
             modifier = Modifier.testTag(TestTags.AI.HELP_CARD),
             onCall = { context.startActivity(Intent(Intent.ACTION_DIAL, "tel:109".toUri())) },
             onOpenResources = {},
         )
-        HomeAIPhase.Failed -> AiCard(modifier = Modifier.testTag(TestTags.AICard.HOME_ADVICE), isNeutral = true) {
-            Text("조언을 만들지 못했어요. 잠시 후 다시 시도해 주세요.", fontSize = 15.sp, color = MPAColor.TEXT_SECONDARY.color())
-            OutlinedButton(modifier = Modifier.testTag(TestTags.AICard.retry(TestTags.AICard.HOME_ADVICE)), onClick = modelActions.onRetryAdvice) { Text("다시 시도", color = MPAColor.BRAND_PRIMARY.color()) }
-        }
-        HomeAIPhase.Resting -> AiCard(modifier = Modifier.testTag(TestTags.AICard.HOME_ADVICE), isNeutral = true) {
-            Text("오늘은 쉬어 갈게요", fontSize = 15.sp, color = MPAColor.TEXT_SECONDARY.color())
-        }
-        HomeAIPhase.KeyError -> AiCard(modifier = Modifier.testTag(TestTags.AICard.HOME_ADVICE), isNeutral = true) {
+        state.aiStatus is HomeAIStatus.KeyError -> AiCard(modifier = Modifier.testTag(TestTags.AICard.HOME_ADVICE), isNeutral = true) {
             Text("내 API 키를 확인해 주세요", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MPAColor.TEXT_PRIMARY.color())
             Text(
-                "Gemini가 키를 받지 않았어요. 사용 한도를 넘었거나 키가 만료됐을 수 있어요.",
+                "Gemini가 키를 받지 않았어요. 키가 만료됐거나 올바르지 않을 수 있어요.",
                 fontSize = 15.sp,
                 color = MPAColor.TEXT_SECONDARY.color(),
             )
             OutlinedButton(modifier = Modifier.testTag(TestTags.AICard.checkKey(TestTags.AICard.HOME_ADVICE)), onClick = actions.onConnectKey) { Text("키 확인", color = MPAColor.BRAND_PRIMARY.color()) }
         }
-        HomeAIPhase.Idle, HomeAIPhase.Loading, is HomeAIPhase.Loaded -> AiCard(modifier = Modifier.testTag(TestTags.AICard.HOME_ADVICE)) {
+        phase == HomeAIPhase.Failed -> AiCard(modifier = Modifier.testTag(TestTags.AICard.HOME_ADVICE), isNeutral = true) {
+            Text("조언을 만들지 못했어요. 잠시 후 다시 시도해 주세요.", fontSize = 15.sp, color = MPAColor.TEXT_SECONDARY.color())
+            OutlinedButton(modifier = Modifier.testTag(TestTags.AICard.retry(TestTags.AICard.HOME_ADVICE)), onClick = modelActions.onRetryAdvice) { Text("다시 시도", color = MPAColor.BRAND_PRIMARY.color()) }
+        }
+        phase == HomeAIPhase.Resting -> AiCard(modifier = Modifier.testTag(TestTags.AICard.HOME_ADVICE), isNeutral = true) {
+            Text("오늘은 쉬어 갈게요", fontSize = 15.sp, color = MPAColor.TEXT_SECONDARY.color())
+        }
+        else -> AiCard(modifier = Modifier.testTag(TestTags.AICard.HOME_ADVICE)) {
             AiLabel("오늘의 조언")
             val text = phase.text
             if (text == null) {

@@ -1,4 +1,6 @@
 //
+//  [NO AC] Spec: specs/home/SCREEN_SPEC.md
+//
 //  HomeContentView.swift
 //  MPA_ios
 //
@@ -117,7 +119,7 @@ private struct HomeContentToolbar: ToolbarContent {
     @Environment(HomeViewModel.self) private var homeViewModel: HomeViewModel
     
     var body: some ToolbarContent {
-        if homeViewModel.aiStatus.showsWarning {
+        if homeViewModel.showsWarning {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     homeViewModel.isAlertPresented = true
