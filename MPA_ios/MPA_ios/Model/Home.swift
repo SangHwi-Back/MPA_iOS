@@ -151,6 +151,31 @@ extension AIChatError {
         case .failed: return "AI 요청이 실패했어요. 잠시 후 다시 시도해 주세요."
         }
     }
+
+    /// Text inside the warning button (3.12). Nil for an icon-only circle.
+    var homeWarningText: String? {
+        switch self {
+        case .invalidKey: return "키 에러"
+        case .quotaExceeded: return "요청 초과"
+        case .offline, .blocked, .failed: return nil
+        }
+    }
+
+    /// SF Symbol of an icon-only warning button (3.12).
+    var homeWarningSymbol: String {
+        self == .failed ? "xmark" : "wifi.slash"
+    }
+
+    /// Accessibility label of the warning button (3.12).
+    var homeWarningLabel: String {
+        switch self {
+        case .invalidKey: return "API 키 오류"
+        case .quotaExceeded: return "AI 요청 초과"
+        case .offline: return "인터넷 연결 끊김"
+        case .blocked: return "AI가 답변을 거부함"
+        case .failed: return "AI 요청 실패"
+        }
+    }
 }
 
 protocol HomeAIGenerating: Sendable {

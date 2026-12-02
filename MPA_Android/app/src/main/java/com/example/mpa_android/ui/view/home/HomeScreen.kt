@@ -2,6 +2,13 @@
 
 package com.example.mpa_android.ui.view.home
 
+import com.example.mpa_android.data.ai.AIChatException
+import com.example.mpa_android.model.homeWarningText
+import com.example.mpa_android.model.homeWarningLabel
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
@@ -189,7 +196,7 @@ fun HomeScreen(
                 leadingSection = {},
                 trailingSection = {
                     AnimatedVisibility(visible = state.showsWarning, enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
-                        HomeWarningButton { viewModel.setAlertPresented(true) }
+                        HomeWarningButton(state.warningReason) { viewModel.setAlertPresented(true) }
                     }
                 },
             ),
@@ -213,8 +220,61 @@ fun HomeScreen(
     )
 }
 
+/**
+ * 3.12: a failed call or a rejected key shows why (text capsule or icon circle); no AI shows the warning icon.
+ * The visible shape is 40dp; the touch target stays 48dp.
+ */
 @Composable
-private fun HomeWarningButton(onClick: () -> Unit) {
+private fun HomeWarningButton(reason: AIChatException.Reason?, onClick: () -> Unit) {
+    if (reason == null) {
+        HomeUnavailableWarningButton(onClick)
+        return
+    }
+    val background = when (reason) {
+        AIChatException.Reason.INVALID_KEY, AIChatException.Reason.FAILED -> MPAColor.DANGER
+        AIChatException.Reason.QUOTA_EXCEEDED -> MPAColor.WARNING
+        AIChatException.Reason.OFFLINE, AIChatException.Reason.BLOCKED -> MPAColor.TEXT_PRIMARY
+    }.color()
+    val content = MPAColor.ON_STATUS.color()
+    val text = reason.homeWarningText
+    Box(
+        modifier = Modifier
+            .testTag(TestTags.Home.AI_WARNING_BUTTON)
+            .defaultMinSize(minWidth = TOUCH_TARGET, minHeight = TOUCH_TARGET)
+            .clip(CircleShape)
+            .clickable(onClick = onClick)
+            .clearAndSetSemantics {
+                contentDescription = reason.homeWarningLabel
+                role = Role.Button
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .height(40.dp)
+                .then(if (text == null) Modifier.width(40.dp) else Modifier)
+                .clip(CircleShape)
+                .background(background)
+                .padding(horizontal = if (text == null) 0.dp else 14.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (text != null) {
+                Text(text, color = content, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            } else {
+                val icon = if (reason == AIChatException.Reason.FAILED) R.drawable.ic_warning_close else R.drawable.ic_network_off
+                Icon(
+                    imageVector = ImageVector.vectorResource(icon),
+                    contentDescription = null,
+                    tint = content,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeUnavailableWarningButton(onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = Modifier.testTag(TestTags.Home.AI_WARNING_BUTTON).size(TOUCH_TARGET)) {
         Icon(
             imageVector = ImageVector.vectorResource(R.drawable.ic_alert_button),
@@ -302,8 +362,18 @@ private fun HomeContent(
         }
     }
 
+    val warning = state.warningReason
     val reason = (state.aiStatus as? HomeAIStatus.Unavailable)?.reason
-    if (state.isAlertPresented && reason != null) {
+    if (state.isAlertPresented && warning != null) {
+        HomeChatFailureAlert(
+            reason = warning,
+            onDismiss = { modelActions.onAlertPresented(false) },
+            onCheckKey = {
+                modelActions.onAlertPresented(false)
+                actions.onConnectKey()
+            },
+        )
+    } else if (state.isAlertPresented && reason != null) {
         HomeAIAlert(
             reason = reason,
             onDismiss = { modelActions.onAlertPresented(false) },
@@ -320,7 +390,7 @@ private fun HomeContent(
 private fun HomePreviewHeader(state: HomeUiState) {
     Column {
         Row(Modifier.fillMaxWidth().height(56.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            if (state.showsWarning) HomeWarningButton {}
+            if (state.showsWarning) HomeWarningButton(state.warningReason) {}
         }
         Text(
             text = state.greeting,
@@ -614,6 +684,29 @@ private fun HomeAIAlert(reason: AIUnavailableReason, onDismiss: () -> Unit, onCo
     )
 }
 
+/** A failed call or a rejected key (3.12): one line and [확인]; an invalid key adds [키 확인]. */
+@Composable
+private fun HomeChatFailureAlert(reason: AIChatException.Reason, onDismiss: () -> Unit, onCheckKey: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                imageVector = ImageVector.vectorResource(R.drawable.ic_alert_dialog),
+                contentDescription = null,
+                tint = MPAColor.WARNING_TEXT.color(),
+            )
+        },
+        text = { Text(reason.homeAlertMessage, color = MPAColor.TEXT_SECONDARY.color()) },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("확인", color = MPAColor.BRAND_PRIMARY.color()) } },
+        dismissButton = if (reason == AIChatException.Reason.INVALID_KEY) {
+            { TextButton(onClick = onCheckKey) { Text("키 확인", color = MPAColor.BRAND_PRIMARY.color()) } }
+        } else {
+            null
+        },
+        containerColor = MPAColor.CONTAINER.color(),
+    )
+}
+
 // ── Previews ───────────────────────────────────────────────────────────
 
 private val PREVIEW_NOW: LocalDateTime = LocalDateTime.of(2026, 10, 30, 8, 12)
@@ -629,6 +722,7 @@ private fun previewState(
     entries: List<Journal>,
     status: HomeAIStatus = HomeAIStatus.Available(AIEngine.GEMINI_NANO),
     isAlertPresented: Boolean = false,
+    chatFailure: AIChatException.Reason? = null,
 ): HomeUiState {
     val isShort = entries.size < HomeViewModel.PRINCIPLE_THRESHOLD
     val sources = if (isShort) entries.sortedBy { it.day } else entries.filter { it.day.dayOfMonth in setOf(20, 27) }
@@ -640,6 +734,7 @@ private fun previewState(
         promptPhase = HomeAIPhase.Loaded(previewText(HomeSamples.WRITING_PROMPT, emptyList())),
         summaryPhase = HomeAIPhase.Loaded(previewText(HomeSamples.WEEKLY_SUMMARY, emptyList())),
         isAlertPresented = isAlertPresented,
+        chatFailure = chatFailure,
     )
 }
 
@@ -676,6 +771,32 @@ private fun PreviewAiNotAvailable() =
 @Composable
 private fun PreviewAiNotAvailableButtonTapped() = PreviewHome(
     previewState(JournalSamples.homeDiary, HomeAIStatus.Unavailable(AIUnavailableReason.UNSUPPORTED), isAlertPresented = true),
+)
+
+@Preview(name = "chatFailedQuota", heightDp = 1000)
+@Composable
+private fun PreviewChatFailedQuota() =
+    PreviewHome(previewState(fullSamples, chatFailure = AIChatException.Reason.QUOTA_EXCEEDED))
+
+@Preview(name = "chatFailedOffline", heightDp = 1000)
+@Composable
+private fun PreviewChatFailedOffline() =
+    PreviewHome(previewState(fullSamples, chatFailure = AIChatException.Reason.OFFLINE))
+
+@Preview(name = "chatFailedOfflineDark", heightDp = 1000, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun PreviewChatFailedOfflineDark() =
+    PreviewHome(previewState(fullSamples, chatFailure = AIChatException.Reason.OFFLINE))
+
+@Preview(name = "chatFailedFailed", heightDp = 1000)
+@Composable
+private fun PreviewChatFailedFailed() =
+    PreviewHome(previewState(fullSamples, chatFailure = AIChatException.Reason.FAILED))
+
+@Preview(name = "keyErrorButtonTapped", heightDp = 1000)
+@Composable
+private fun PreviewKeyErrorButtonTapped() = PreviewHome(
+    previewState(fullSamples, HomeAIStatus.KeyError(AIEngine.GEMINI_API_KEY), isAlertPresented = true),
 )
 
 @Preview(name = "bubbleLongTap", heightDp = 1300)

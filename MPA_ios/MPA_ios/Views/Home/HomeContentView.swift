@@ -93,10 +93,26 @@ struct HomeContentView: View {
         .navigationTitle(isHeaderScrolledAway ? "오늘" : "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { HomeContentToolbar(onWrite: onWrite) }
+        // A failed call or a rejected key (3.12): one line and [확인]; an invalid key adds [키 확인].
+        .alert(
+            homeViewModel.warningReason?.homeAlertMessage ?? "",
+            isPresented: Binding(get: {
+                homeViewModel.isAlertPresented && homeViewModel.warningReason != nil
+            }, set: {
+                homeViewModel.isAlertPresented = $0
+            }),
+            presenting: homeViewModel.warningReason
+        ) { reason in
+            if reason == .invalidKey {
+                Button("키 확인", action: onConnectKey)
+            }
+            Button("확인") {}
+                .keyboardShortcut(.defaultAction)
+        }
         .alert(
             homeViewModel.aiStatus.unavailableReason?.homeAlertTitle ?? "",
             isPresented: Binding(get: {
-                homeViewModel.isAlertPresented
+                homeViewModel.isAlertPresented && homeViewModel.warningReason == nil
             }, set: {
                 homeViewModel.isAlertPresented = $0
             }),
@@ -117,6 +133,33 @@ private struct HomeContentToolbar: ToolbarContent {
     let onWrite: (_ date: Date, _ prompt: String?) -> Void
     
     @Environment(HomeViewModel.self) private var homeViewModel: HomeViewModel
+
+    /// 3.12: a failed call or a rejected key shows why (text capsule or icon circle); no AI shows the warning icon.
+    @ViewBuilder
+    private var warningLabel: some View {
+        if let reason = homeViewModel.warningReason {
+            if let text = reason.homeWarningText {
+                Text(text)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Color.ON_STATUS)
+            } else {
+                Image(systemName: reason.homeWarningSymbol)
+                    .foregroundStyle(Color.ON_STATUS)
+            }
+        } else {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.white)
+        }
+    }
+
+    private var warningTint: Color {
+        switch homeViewModel.warningReason {
+        case .invalidKey, .failed: return Color.DANGER
+        case .quotaExceeded: return Color.WARNING
+        case .offline, .blocked: return Color.TEXT_PRIMARY
+        case nil: return Color.WARNING
+        }
+    }
     
     var body: some ToolbarContent {
         if homeViewModel.showsWarning {
@@ -124,12 +167,14 @@ private struct HomeContentToolbar: ToolbarContent {
                 Button {
                     homeViewModel.isAlertPresented = true
                 } label: {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.white)
+                    warningLabel
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(Color.WARNING)
-                .accessibilityLabel(homeViewModel.aiStatus.unavailableReason?.homeAlertTitle ?? "AI 경고")
+                .tint(warningTint)
+                .accessibilityLabel(
+                    homeViewModel.warningReason?.homeWarningLabel
+                        ?? homeViewModel.aiStatus.unavailableReason?.homeAlertTitle ?? "AI 경고"
+                )
                 .accessibilityIdentifier(AccessibilityID.Home.aiWarningButton)
                 .transition(.scale.combined(with: .opacity))
             }

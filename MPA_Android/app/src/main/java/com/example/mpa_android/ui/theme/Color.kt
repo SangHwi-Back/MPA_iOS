@@ -1,3 +1,4 @@
+// [NO AC]
 package com.example.mpa_android.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -11,7 +12,7 @@ enum class MPAColor {
     BRAND_PRIMARY, BRAND_ON_PRIMARY, BRAND_CONTAINER, BRAND_ON_CONTAINER,
     AI_TINT, AI_ACCENT, WARNING, WARNING_TEXT, DANGER,
     HIGHLIGHT_SEARCH, SCRIM, PRINCIPLE_1, PRINCIPLE_2,
-    PRINCIPLE_3, PRINCIPLE_4, PRINCIPLE_5, ON_PRINCIPLE;
+    PRINCIPLE_3, PRINCIPLE_4, PRINCIPLE_5, ON_PRINCIPLE, ON_STATUS;
 
     @Composable
     @Stable
@@ -41,6 +42,7 @@ enum class MPAColor {
         PRINCIPLE_4 -> if (isSystemInDarkTheme()) AppColor.Dark.PRINCIPLE_4 else AppColor.Light.PRINCIPLE_4
         PRINCIPLE_5 -> if (isSystemInDarkTheme()) AppColor.Dark.PRINCIPLE_5 else AppColor.Light.PRINCIPLE_5
         ON_PRINCIPLE -> if (isSystemInDarkTheme()) AppColor.Dark.ON_PRINCIPLE else AppColor.Light.ON_PRINCIPLE
+        ON_STATUS -> if (isSystemInDarkTheme()) AppColor.Dark.ON_STATUS else AppColor.Light.ON_STATUS
     }
 }
 
@@ -73,6 +75,7 @@ object AppColor {
         val WARNING = Color(0xFFD97A1E) // status/warning — AI warning button background
         val WARNING_TEXT = Color(0xFFB35F0F) // status/warning — warning text
         val DANGER = Color(0xFFC4342A) // feedback/danger — delete, disconnect
+        val ON_STATUS = Color(0xFFFFFFFF) // text and icons on danger, warning and text/primary backgrounds
         val HIGHLIGHT_SEARCH = Color(0xFFF6E2B4) // highlight/search — search match
         val SCRIM = Color(0x52141312) // scrim — #141312 @ 32%
 
@@ -115,6 +118,7 @@ object AppColor {
         val WARNING = Color(0xFFE8973F)
         val WARNING_TEXT = Color(0xFFE8973F)
         val DANGER = Color(0xFFF0857A)
+        val ON_STATUS = Color(0xFF141312) // dark mode status colors are light, so the content is dark
         val HIGHLIGHT_SEARCH = Color(0xFF5A4A22)
         val SCRIM = Color(0x80000000) // #000000 @ 50%
 

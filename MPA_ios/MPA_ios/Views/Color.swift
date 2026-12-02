@@ -1,4 +1,6 @@
 //
+//  [NO AC]
+//
 //  Color.swift
 //  MPA_ios
 //
@@ -45,6 +47,7 @@ enum LightColorHex {
     static let principle4        = "#C9D9A6"
     static let principle5        = "#A9CBB0"
     static let onPrinciple       = "#2A211C"   // label text on bubbles
+    static let onStatus          = "#FFFFFF"   // text and icons on danger, warning and text/primary backgrounds
     
     // Component
     static let disable           = "#C9C2B8"
@@ -93,6 +96,7 @@ enum DarkColorHex {
     static let principle4        = "#9BAE80"
     static let principle5        = "#82A38A"
     static let onPrinciple       = "#141312"
+    static let onStatus          = "#141312"   // dark mode status colors are light, so the content is dark
     
     // Component
     static let disable           = "#4A4640"
@@ -167,6 +171,7 @@ extension Color {
     static let TOAST_BACKGROUND = Color.mpa(LightColorHex.toastBackground, dark: DarkColorHex.toastBackground)
     static let TOAST_ACTION = Color.mpa(LightColorHex.toastAction, dark: DarkColorHex.toastAction)
     static let ON_PRINCIPLE = Color.mpa(LightColorHex.onPrinciple, dark: DarkColorHex.onPrinciple)
+    static let ON_STATUS = Color.mpa(LightColorHex.onStatus, dark: DarkColorHex.onStatus)
     static let PRINCIPLE_SCALES : [Color] = {
 #if canImport(UIKit)
         var isDark = false

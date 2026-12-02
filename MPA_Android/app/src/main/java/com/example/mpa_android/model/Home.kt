@@ -23,6 +23,24 @@ val AIChatException.Reason.homeAlertMessage: String
         AIChatException.Reason.FAILED -> "AI 요청이 실패했어요. 잠시 후 다시 시도해 주세요."
     }
 
+/** Text inside the warning button (3.12). Null for an icon-only circle. */
+val AIChatException.Reason.homeWarningText: String?
+    get() = when (this) {
+        AIChatException.Reason.INVALID_KEY -> "키 에러"
+        AIChatException.Reason.QUOTA_EXCEEDED -> "요청 초과"
+        AIChatException.Reason.OFFLINE, AIChatException.Reason.BLOCKED, AIChatException.Reason.FAILED -> null
+    }
+
+/** Accessibility label of the warning button (3.12). */
+val AIChatException.Reason.homeWarningLabel: String
+    get() = when (this) {
+        AIChatException.Reason.INVALID_KEY -> "API 키 오류"
+        AIChatException.Reason.QUOTA_EXCEEDED -> "AI 요청 초과"
+        AIChatException.Reason.OFFLINE -> "인터넷 연결 끊김"
+        AIChatException.Reason.BLOCKED -> "AI가 답변을 거부함"
+        AIChatException.Reason.FAILED -> "AI 요청 실패"
+    }
+
 /** Dialog title (3.12). Only the download case gets its own title. */
 val AIUnavailableReason.homeAlertTitle: String
     get() = if (this == AIUnavailableReason.DOWNLOADING) "AI를 준비하고 있어요" else "AI 기능을 사용할 수 없어요"

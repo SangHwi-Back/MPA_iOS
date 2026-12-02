@@ -73,6 +73,7 @@ final class HomeViewModel {
         weeklySummary: AIText? = nil,
         isSummaryExpanded: Bool = false,
         isAlertPresented: Bool = false,
+        chatFailure: AIChatError? = nil,
         calendar: Calendar = .current
     ) {
         self.repository = repository
@@ -90,6 +91,7 @@ final class HomeViewModel {
         self.summaryPhase = weeklySummary.map(HomeAIPhase.loaded) ?? .idle
         self.isSummaryExpanded = isSummaryExpanded
         self.isAlertPresented = isAlertPresented
+        self.chatFailure = chatFailure
     }
 
     // MARK: - Derived state

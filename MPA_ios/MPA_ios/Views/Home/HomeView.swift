@@ -1,4 +1,6 @@
 //
+//  [NO AC] Spec: specs/home/SCREEN_SPEC.md
+//
 //  HomeView.swift
 //  MPA_ios
 //
@@ -210,7 +212,8 @@ private func homePreviewDate(hour: Int = 8, minute: Int = 12) -> Date {
 private func homePreviewModel(
     entries: [Journal],
     status: HomeAIStatus = .available(.appleIntelligence),
-    isAlertPresented: Bool = false
+    isAlertPresented: Bool = false,
+    chatFailure: AIChatError? = nil
 ) -> HomeViewModel {
     let generator = StubHomeAIGenerator(delay: .seconds(3600))
     let model = HomeViewModel(
@@ -244,7 +247,8 @@ private func homePreviewModel(
             sourceJournalIDs: [],
             feedback: nil
         ),
-        isAlertPresented: isAlertPresented
+        isAlertPresented: isAlertPresented,
+        chatFailure: chatFailure
     )
 }
 
@@ -303,6 +307,30 @@ private func homeSidebarPreviewModel(entries: [Journal]) -> JournalViewModel {
         status: .unavailable(.unsupported),
         isAlertPresented: true
     ))
+}
+
+#Preview("chatFailedQuota") {
+    HomePreviewHost(model: homePreviewModel(entries: homeFullSamples, chatFailure: .quotaExceeded))
+}
+
+#Preview("chatFailedOffline") {
+    HomePreviewHost(model: homePreviewModel(entries: homeFullSamples, chatFailure: .offline))
+}
+
+#Preview("chatFailedFailed") {
+    HomePreviewHost(model: homePreviewModel(entries: homeFullSamples, chatFailure: .failed))
+}
+
+#Preview("keyErrorButtonTapped") {
+    HomePreviewHost(model: homePreviewModel(
+        entries: homeFullSamples,
+        status: .keyError(.geminiAPIKey),
+        isAlertPresented: true
+    ))
+}
+
+#Preview("tablet-chatFailedQuota", traits: .landscapeLeft) {
+    HomePreviewHost(model: homePreviewModel(entries: homeFullSamples, chatFailure: .quotaExceeded))
 }
 
 #Preview("bubbleLongTap") {
