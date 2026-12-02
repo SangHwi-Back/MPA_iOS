@@ -4,7 +4,6 @@ import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.example.mpa_android.*
 import com.example.mpa_android.ui.view.home.HomeActions
@@ -26,10 +25,13 @@ data class TabViewContentsModel(
 @Composable
 fun TabViewContents(
     navController: NavController,
-    model: TabViewContentsModel
+    model: TabViewContentsModel,
+    // Activity-scoped instances from MainActivity. hiltViewModel() here would scope a separate copy
+    // to each tab's back stack entry, which misses changes made on other screens
+    // (a key connected on the AI connection screen, an entry saved from the editor).
+    settingsViewModel: SettingsViewModel,
+    journalViewModel: JournalViewModel,
 ) {
-    val settingsViewModel: SettingsViewModel = hiltViewModel()
-    val journalViewModel: JournalViewModel = hiltViewModel()
     val settingsState by settingsViewModel.uiState.collectAsState()
     val journals by journalViewModel.visibleJournals.collectAsState()
     val globalModel = LocalAppGlobalModel.current

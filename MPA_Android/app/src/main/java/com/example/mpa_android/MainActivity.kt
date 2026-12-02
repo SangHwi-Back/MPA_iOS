@@ -287,7 +287,7 @@ fun App() {
                                 selectTab = { selectTab(it) },
                                 onDrawTopAppBar = { dynamicTopAppBar(it) },
                                 openEditor = { date, prompt -> openEditor(date, prompt) }
-                            ))
+                            ), settingsViewModel, journalViewModel)
                         }
                     }
                     composable(JOURNAL_DETAIL_PATTERN) {
