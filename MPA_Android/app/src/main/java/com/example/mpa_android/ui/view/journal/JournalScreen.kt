@@ -1,3 +1,4 @@
+// [NO AC] Spec: specs/journal/SCREEN_SPEC.md
 @file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 
 package com.example.mpa_android.ui.view.journal
@@ -49,7 +50,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.mpa_android.R
-import com.example.mpa_android.TopAppBarModel
 import com.example.mpa_android.model.*
 import com.example.mpa_android.ui.theme.MPAColor
 import com.example.mpa_android.ui.theme.MPA_AndroidTheme
@@ -112,7 +112,6 @@ fun JournalScreen(
     onOpenKeyword: (String) -> Unit = {},
     onSearchActiveChange: (Boolean) -> Unit = {},
     scrollToTopSignal: Int = 0,
-    dynamicTopAppBar: (model: TopAppBarModel) -> Unit,
 ) {
     val journals by viewModel.visibleJournals.collectAsState()
     val viewMode by viewModel.viewMode.collectAsState()
@@ -124,23 +123,6 @@ fun JournalScreen(
             viewModel.commitDeletion()
             onSearchActiveChange(false)
         }
-    }
-
-    LaunchedEffect(Unit) {
-        dynamicTopAppBar(TopAppBarModel(
-            title = "기록",
-            scrollBehavior = { TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState()) },
-            leadingSection = {},
-            trailingSection = { IconButton(onClick = {
-                onWrite(LocalDate.now())
-            }) {
-                Icon(
-                    imageVector = ImageVector.vectorResource(R.drawable.ic_add),
-                    contentDescription = "기록 추가",
-                    tint = MPAColor.TEXT_PRIMARY.color(),
-                )
-            } },
-        ))
     }
 
     JournalContent(
@@ -188,6 +170,7 @@ private fun JournalContent(
     var selectedDate by remember { mutableStateOf(initialSelectedDate) }
     var displayedMonth by remember { mutableStateOf(YearMonth.from(initialSelectedDate)) }
     val isEmpty = journals.isEmpty()
+    val isListScrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
 
     LaunchedEffect(scrollToTopSignal) {
         if (scrollToTopSignal > 0) listState.animateScrollToItem(0)
@@ -240,11 +223,7 @@ private fun JournalContent(
             )
 
             if (isEmpty) {
-                JournalEmptyState(
-                    modifier = Modifier.weight(1f),
-                    viewMode = viewMode,
-                    addAction = { actions.onWrite(today) }
-                )
+                JournalEmptyState(modifier = Modifier.weight(1f))
             } else {
                 JournalBody(
                     journals = journals,
@@ -269,6 +248,43 @@ private fun JournalContent(
                             ?: if (YearMonth.from(today) == month) today else month.atDay(1)
                     },
                 )
+            }
+        }
+
+        // The snackbar sits 16dp above the Navigation Bar and pushes the FAB up (Part A 3.8).
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalAlignment = Alignment.End,
+        ) {
+            JournalFab(
+                label = if (isEmpty) "첫 일기 쓰기" else "쓰기",
+                // Empty: always the extended "첫 일기 쓰기". Calendar: the small icon FAB (4.4).
+                // List: shrinks to the icon once the list scrolls down (3.2).
+                expanded = isEmpty || (viewMode == JournalViewMode.LIST && !isListScrolled),
+                isEmphasized = isEmpty,
+                onClick = { actions.onWrite(today) },
+            )
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = if (snackbarHostState.currentSnackbarData != null) 16.dp else 0.dp),
+            ) { data ->
+                // Not Snackbar(snackbarData): that overload adds its own 12dp margin on top of the 16dp above.
+                Snackbar(
+                    shape = RoundedCornerShape(8.dp),
+                    action = data.visuals.actionLabel?.let { label ->
+                        {
+                            TextButton(
+                                onClick = { data.performAction() },
+                                colors = ButtonDefaults.textButtonColors(contentColor = SnackbarDefaults.actionColor),
+                            ) { Text(label) }
+                        }
+                    },
+                ) { Text(data.visuals.message) }
             }
         }
     }
@@ -1240,11 +1256,8 @@ private fun RowScope.JournalCalendarDayCell(
 // ---- Empty ----
 
 @Composable
-private fun JournalEmptyState(
-    modifier: Modifier = Modifier,
-    viewMode: JournalViewMode,
-    addAction: () -> Unit
-) {
+private fun JournalEmptyState(modifier: Modifier = Modifier) {
+    // No button inside: the "첫 일기 쓰기" Extended FAB writes the first entry (Part A 5).
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -1273,39 +1286,39 @@ private fun JournalEmptyState(
             color = MPAColor.TEXT_SECONDARY.color(),
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(24.dp))
-        JournalFab(
-            isCalendar = viewMode == JournalViewMode.CALENDAR,
-            onClick = addAction,
-        )
     }
 }
 
+/** The 기록 tab's own FAB, placed in the screen so the undo snackbar can push it up (Part A 3.2, 4.4, 5). */
 @Composable
 private fun JournalFab(
-    isCalendar: Boolean,
+    label: String,
+    expanded: Boolean,
+    isEmphasized: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    IconButton(onClick = onClick, modifier = modifier.fillMaxWidth(0.6f), colors = IconButtonColors(
-        containerColor = MPAColor.BRAND_PRIMARY.color(),
-        contentColor = MPAColor.BRAND_ON_PRIMARY.color(),
-        disabledContainerColor = MPAColor.BRAND_PRIMARY.color(),
-        disabledContentColor = MPAColor.BRAND_ON_PRIMARY.color()
-    )) {
-        Row {
+    ExtendedFloatingActionButton(
+        text = {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+        },
+        icon = {
             Icon(
                 imageVector = ImageVector.vectorResource(R.drawable.ic_edit),
-                contentDescription = if (isCalendar) "쓰기" else null,
-                tint = MPAColor.BRAND_ON_PRIMARY.color(),
+                contentDescription = if (expanded) null else label,
+                modifier = Modifier.size(24.dp),
             )
-            Text(
-                text = "첫 일기 쓰기",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-    }
+        },
+        expanded = expanded,
+        onClick = onClick,
+        modifier = modifier,
+        containerColor = if (isEmphasized) MPAColor.BRAND_PRIMARY.color() else MPAColor.BRAND_CONTAINER.color(),
+        contentColor = if (isEmphasized) MPAColor.BRAND_ON_PRIMARY.color() else MPAColor.BRAND_ON_CONTAINER.color(),
+    )
 }
 
 // ---- Previews ----

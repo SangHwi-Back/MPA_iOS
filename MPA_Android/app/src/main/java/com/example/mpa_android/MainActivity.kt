@@ -184,8 +184,9 @@ fun App() {
         // The expanded search screen extends its background under the status bar.
         containerColor = if (globalModel.isJournalSearchActive) MPAColor.CONTAINER.color() else MPAColor.CANVAS.color(),
         topBar = {
-            // The journal detail draws its own app bar.
+            // The journal detail draws its own app bar. The 기록 tab has a SearchBar instead (Journal Part A 3.1).
             if (currentRoute != null &&
+                currentRoute != TabDestination.JOURNAL.route &&
                 currentRoute != JOURNAL_DETAIL_PATTERN &&
                 currentRoute != SETTINGS_PRIVACY_DESCRIPTION_ROUTE &&
                 !currentRoute.contains(JOURNAL_EDITOR_ROUTE)) {

@@ -107,7 +107,7 @@ private struct JournalMonthPicker: View {
                 isShowingPicker = true
             } label: {
                 Text(JournalDateText.yearMonth(viewModel.displayedMonth))
-                    .font(.system(size: 20, weight: .bold))
+                    .font(.system(size: 17, weight: .bold))
                     .foregroundStyle(Color.TEXT_PRIMARY)
             }
             .buttonStyle(.plain)
@@ -159,11 +159,29 @@ struct JournalTabletCalendar: View {
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
 
+    @State private var width: CGFloat = 0
+
+    private static let panelWidth: CGFloat = 370
+    private static let panelSpacing: CGFloat = 30
+    /// Part A 4.2: a day cell is at least 46pt wide.
+    private static let minCellWidth: CGFloat = 46
+
+    /// The selected-day panel moves below the grid when beside it the cells would be narrower than 46pt.
+    private var isStacked: Bool {
+        width > 0 && (width - Self.panelWidth - Self.panelSpacing) / 7 < Self.minCellWidth
+    }
+
     var body: some View {
-        HStack(alignment: .top, spacing: 30) {
+        let layout = isStacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 24))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: Self.panelSpacing))
+        layout {
             calendar
-            selectedDayPanel.frame(width: 370)
+            selectedDayPanel
+                .frame(width: isStacked ? nil : Self.panelWidth)
+                .frame(maxWidth: isStacked ? .infinity : nil, alignment: .leading)
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 
     private var calendar: some View {

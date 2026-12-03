@@ -58,7 +58,6 @@ fun TabViewContents(
             onOpenKeyword = { navController.navigate("$JOURNAL_COLLECTION_ROUTE/${Uri.encode(it)}") },
             onSearchActiveChange = { globalModel.isJournalSearchActive = it },
             scrollToTopSignal = globalModel.journalScrollToTopSignal,
-            dynamicTopAppBar = { model.onDrawTopAppBar(it) },
         )
         TabDestination.PRINCIPAL -> PrincipleScreen(
             dynamicTopAppBar = { model.onDrawTopAppBar(it) },

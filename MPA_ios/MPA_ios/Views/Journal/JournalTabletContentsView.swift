@@ -1,4 +1,6 @@
 //
+//  [NO AC] Spec: specs/journal/SCREEN_SPEC.md
+//
 //  JournalTabletContents.swift
 //  MPA_ios
 //
@@ -15,17 +17,25 @@ struct JournalTabletContents: View {
     var onOpenEntry: (Journal) -> Void
     var onOpenEditor: (Date) -> Void
     var onOpenKeyword: (String) -> Void
-    
+
+    @State private var isPortrait = false
+
+    /// Landscape keeps room for the floating tab rail on the right; portrait uses even gutters.
+    private var trailing: CGFloat { isPortrait ? JournalLayout.tabletGutter : JournalLayout.tabletTrailing }
+
     var body: some View {
         let keywordStages = viewModel.keywordStages
         return ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                JournalContentsTabletHeader(
-                    viewModel: viewModel,
-                    onOpenEditor: onOpenEditor
-                )
-                .padding(.trailing, JournalLayout.tabletHeaderTrailing - JournalLayout.tabletTrailing)
-                .padding(.bottom, -8)
+                // Search hides the title and the new-entry button (Part A 3.9).
+                if !viewModel.isSearchActive {
+                    JournalContentsTabletHeader(
+                        viewModel: viewModel,
+                        onOpenEditor: onOpenEditor
+                    )
+                    .padding(.trailing, JournalLayout.tabletHeaderTrailing - trailing)
+                    .padding(.bottom, -8)
+                }
 
                 HStack(spacing: 12) {
                     JournalSearchField(
@@ -64,10 +74,11 @@ struct JournalTabletContents: View {
                 }
             }
             .padding(.leading, JournalLayout.tabletGutter)
-            .padding(.trailing, JournalLayout.tabletTrailing)
+            .padding(.trailing, trailing)
             .padding(.top, 8)
             .padding(.bottom, 32)
         }
+        .onGeometryChange(for: Bool.self) { $0.size.width < $0.size.height } action: { isPortrait = $0 }
         .scrollPosition($scrollPosition)
         .scrollDismissesKeyboard(.immediately)
         .onChange(of: viewModel.scrollToTopSignal) {

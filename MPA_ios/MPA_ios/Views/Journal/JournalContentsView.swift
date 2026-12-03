@@ -1,4 +1,6 @@
 //
+//  [NO AC] Spec: specs/journal/SCREEN_SPEC.md
+//
 //  JournalContentView.swift
 //  MPA_ios
 //
@@ -86,6 +88,8 @@ struct JournalContentsView: View {
             }
         }
         .toolbar(isNavigationBarHidden ? .hidden : .visible, for: .navigationBar)
+        // Search hides the tab bar too (Part A 2, 3.9).
+        .toolbar(viewModel.isSearchActive ? .hidden : .visible, for: .tabBar)
     }
 }
 
@@ -97,8 +101,19 @@ private struct JournalEmptyContentView: View {
     private var isRegular: Bool { horizontalSizeClass == .regular }
     
     var onOpenEditor: (Date) -> Void
-    
+
+    @State private var viewportHeight: CGFloat = 0
+
+    /// Scrolls so a short screen (iPhone landscape) can still reach the button above the tab bar.
     var body: some View {
+        ScrollView {
+            content
+                .frame(minHeight: viewportHeight)
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 0) {
             if isRegular {
                 JournalContentsTabletHeader(viewModel: viewModel, onOpenEditor: onOpenEditor)
