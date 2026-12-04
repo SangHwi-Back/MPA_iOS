@@ -1,4 +1,6 @@
 //
+//  [NO AC] Spec: specs/principle/SCREEN_SPEC.md
+//
 //  Principle.swift
 //  MPA_ios
 //
@@ -8,235 +10,168 @@
 import Foundation
 import SwiftUI
 
-// MARK: - Category
+/// User choices about principles (spec 5). Keyed by keyword name, so a rename does not lose them.
+struct PrinciplePreferences: Codable, Equatable {
+    /// Pinned keyword names, oldest pin first. At most `Principle.maxPinned`.
+    var pinned: [String] = []
+    /// Hidden keyword names, oldest first.
+    var hidden: [String] = []
+    /// Keyword name -> name the user chose.
+    var renamed: [String: String] = [:]
 
-enum PrincipleCategory: String, Codable, Hashable {
-    case morning      = "아침"
-    case evening      = "저녁"
-    case allDay       = "아침/저녁"
-
-    /// Label shown in the detail card, e.g. "아침 원칙".
-    var label: String { rawValue + " 원칙" }
+    func displayName(for name: String) -> String { renamed[name] ?? name }
 }
 
-// MARK: - Model
-
+/// One principle: a keyword gathered from every entry that has it (spec 2, 5).
 struct Principle: Identifiable, Hashable {
-    let id: UUID
+    static let listCount = 5
+    static let maxPinned = 2
+    /// Below this many entries the tab shows the progress state (spec 2 "최소 데이터").
+    static let minimumEntries = 3
+    static let weekCount = 8
+    static let stageCount = 5
 
-    /// Display name, e.g. "경청", "꾸준함".
-    var name: String
+    /// The keyword name. Stays the same after a rename.
+    let name: String
+    /// What the screen shows: the user's name for it, or the keyword.
+    let displayName: String
+    /// 1-based place in "지금의 원칙".
+    let rank: Int
+    /// Number of entries the keyword appears in.
+    let count: Int
+    let firstSeen: Date
+    let lastSeen: Date
+    /// Recency color stage, 0 = most recent … 4 = oldest. Same rule as the home bubbles.
+    let stage: Int
+    let isPinned: Bool
+    /// Entries per week for the last 8 weeks, oldest first; the last one is this week.
+    let weeklyCounts: [Int]
+    /// Entries with the keyword, newest first.
+    let relatedEntryIDs: [UUID]
 
-    /// 1 – 5 for current principles; `nil` for past.
-    var rank: Int?
+    var id: String { name }
 
-    /// Total number of journal entries that contain this keyword.
-    var frequency: Int
+    /// "7편 · 마지막 10월 27일", or "5편 · 고정됨" for a pinned one (3.2).
+    var rowSubtitle: String {
+        isPinned ? "\(count)편 · 고정됨" : "\(count)편 · 마지막 \(Self.dayText(lastSeen))"
+    }
 
-    var firstSeenDate: Date
-    var lastSeenDate: Date
+    /// "최근" … "가장 오래전": recency in words, so color is not the only cue (4.2).
+    var recencyText: String {
+        ["최근", "얼마 전", "한동안 뜸함", "오래전", "가장 오래전"][min(max(stage, 0), Self.stageCount - 1)]
+    }
 
-    /// "‡" badge — a long-standing / core principle.
-    var isCore: Bool
+    /// "지금의 원칙 1위 · 최근" (4.2).
+    var detailSubtitle: String { "지금의 원칙 \(rank)위 · \(recencyText)" }
 
-    /// "새" badge — appeared within the last 7 days.
-    var isNew: Bool
+    var color: Color {
+        let index = min(max(stage, 0), Self.stageCount - 1)
+        return Color.mpa(LightColorHex.principleScale[index], dark: DarkColorHex.principleScale[index])
+    }
 
-    /// `true` → shown under "지금은 원칙"; `false` → "지난해 원칙".
-    var isCurrent: Bool
+    /// "경청을" / "감사를": 을 after a final consonant, 를 otherwise, 을(를) for non-Hangul.
+    static func withObjectParticle(_ word: String) -> String {
+        guard let scalar = word.unicodeScalars.last, (0xAC00...0xD7A3).contains(scalar.value) else { return "\(word)을(를)" }
+        return (scalar.value - 0xAC00) % 28 != 0 ? "\(word)을" : "\(word)를"
+    }
 
-    var category: PrincipleCategory
+    /// "10월 27일".
+    static func dayText(_ date: Date) -> String {
+        let parts = Calendar.current.dateComponents([.month, .day], from: date)
+        return "\(parts.month ?? 0)월 \(parts.day ?? 0)일"
+    }
 
-    /// AI-generated one-liner (nil when not yet generated).
-    var principleDescription: AIText?
-
-    /// 8 weekly counts, oldest → newest. `0` means no entry that week.
-    var weeklyCounts: [Int]
-
-    /// Journal IDs that surfaced this principle (most recent first).
-    var relatedJournalIDs: [UUID]
-
-    // Past-principle metadata (nil when `isCurrent`).
-    /// Short label for the appearance window, e.g. "9월 1".
-    var appearancePeriod: String?
-    /// Duration in weeks the principle was tracked.
-    var weekDuration: Int?
-
-    init(
-        id: UUID = UUID(),
-        name: String,
-        rank: Int? = nil,
-        frequency: Int,
-        firstSeenDate: Date,
-        lastSeenDate: Date,
-        isCore: Bool = false,
-        isNew: Bool = false,
-        isCurrent: Bool = true,
-        category: PrincipleCategory = .morning,
-        principleDescription: AIText? = nil,
-        weeklyCounts: [Int] = [],
-        relatedJournalIDs: [UUID] = [],
-        appearancePeriod: String? = nil,
-        weekDuration: Int? = nil
-    ) {
-        self.id            = id
-        self.name          = name
-        self.rank          = rank
-        self.frequency     = frequency
-        self.firstSeenDate = firstSeenDate
-        self.lastSeenDate  = lastSeenDate
-        self.isCore        = isCore
-        self.isNew         = isNew
-        self.isCurrent     = isCurrent
-        self.category      = category
-        self.principleDescription = principleDescription
-        self.weeklyCounts   = weeklyCounts
-        self.relatedJournalIDs = relatedJournalIDs
-        self.appearancePeriod  = appearancePeriod
-        self.weekDuration      = weekDuration
+    /// First day of each of the last 8 weeks, oldest first.
+    static func weekStarts(now: Date = .now, calendar: Calendar = .current) -> [Date] {
+        let thisWeek = calendar.dateInterval(of: .weekOfYear, for: now)?.start ?? calendar.startOfDay(for: now)
+        return (0..<weekCount).map { index in
+            calendar.date(byAdding: .weekOfYear, value: index - (weekCount - 1), to: thisWeek) ?? thisWeek
+        }
     }
 }
 
-// MARK: - Formatting helpers
+extension Array where Element == Journal {
+    /// "지금의 원칙": the 5 most frequent keywords that are not hidden (ties: most recent, then name).
+    /// A pinned keyword stays in the list even when it falls out of the top 5 (spec 2 "고정").
+    func principleList(
+        preferences: PrinciplePreferences = PrinciplePreferences(),
+        now: Date = .now,
+        calendar: Calendar = .current
+    ) -> [Principle] {
+        let stats = keywordStats()
+        let hidden = Set(preferences.hidden)
+        let ordered = stats.keys
+            .filter { !hidden.contains($0) }
+            .sorted { Self.isRankedBefore($0, $1, stats) }
 
-extension Principle {
-
-    /// Colour index into `principleScale` (0-based).
-    var colorIndex: Int {
-        (rank ?? 0) - 1
-    }
-
-    /// The 8 week-start labels for the bar chart, e.g. "9/7", "10/12".
-    var weekLabels: [String] {
-        let calendar = Calendar.current
-        let formatter = DateFormatter()
-        formatter.dateFormat = "M/d"
-        // Newest week-start is 6 weeks before `lastSeenDate`-ish; we just space
-        // 8 Mondays evenly. In production this would come from the store.
-        
-        guard let lastWeekStart = calendar.date(byAdding: .weekday, value: 1, to: .now) else {
-            return Array(0..<8).map { _ in "\(0)" }
+        var chosen = [String](ordered.prefix(Principle.listCount))
+        let pinned = preferences.pinned.filter { stats[$0] != nil && !hidden.contains($0) }
+        for name in pinned where !chosen.contains(name) {
+            // Drop the lowest one that is not pinned to make room.
+            if chosen.count >= Principle.listCount,
+               let index = chosen.lastIndex(where: { !pinned.contains($0) }) {
+                chosen.remove(at: index)
+            }
+            chosen.append(name)
         }
-        return (0..<8).reversed().map { offset in
-            let weekStart = calendar.date(byAdding: .weekOfYear, value: -(7 - offset), to: lastWeekStart) ?? .now
-            return formatter.string(from: weekStart)
+        chosen.sort { Self.isRankedBefore($0, $1, stats) }
+
+        let byRecency = chosen.sorted {
+            stats[$0]!.lastSeen == stats[$1]!.lastSeen ? $0 < $1 : stats[$0]!.lastSeen > stats[$1]!.lastSeen
+        }
+        let weekStarts = Principle.weekStarts(now: now, calendar: calendar)
+        return chosen.enumerated().map { index, name in
+            let stat = stats[name]!
+            return Principle(
+                name: name,
+                displayName: preferences.displayName(for: name),
+                rank: index + 1,
+                count: stat.entries.count,
+                firstSeen: stat.firstSeen,
+                lastSeen: stat.lastSeen,
+                stage: (byRecency.firstIndex(of: name) ?? 0) * Principle.stageCount / Swift.max(chosen.count, Principle.stageCount),
+                isPinned: pinned.contains(name),
+                weeklyCounts: Self.weeklyCounts(stat.entries.map(\.day), weekStarts: weekStarts, calendar: calendar),
+                relatedEntryIDs: stat.entries.sorted { $0.day > $1.day }.map(\.id)
+            )
         }
     }
 
-    /// Sub-line under the name on a current list row: "7번 · 마지막 10월 27일".
-    var currentRowSubtitle: String {
-        let df = DateFormatter()
-        df.dateFormat = "M월 d일"
-        return "\(frequency)번 · 마지막 \(df.string(from: lastSeenDate))"
+    /// Hidden keywords that still appear in an entry, for "숨긴 원칙 보기(N)" (spec 2 "숨김").
+    func hiddenPrincipleNames(preferences: PrinciplePreferences) -> [String] {
+        let names = Set(flatMap { $0.visibleKeywords.map(\.name) })
+        return preferences.hidden.filter { names.contains($0) }
     }
 
-    /// Sub-line for a past row: "9월 1 · 3주 동안 1회".
-    var pastRowSubtitle: String {
-        var parts: [String] = []
-        if let period = appearancePeriod { parts.append(period) }
-        if let weeks = weekDuration, weeks > 0 {
-            parts.append("\(weeks)주 동안 \(frequency)회")
+    private struct KeywordStat {
+        var entries: [Journal] = []
+        var firstSeen: Date = .distantFuture
+        var lastSeen: Date = .distantPast
+    }
+
+    private func keywordStats() -> [String: KeywordStat] {
+        var stats: [String: KeywordStat] = [:]
+        for entry in self {
+            for name in Set(entry.visibleKeywords.map(\.name)) {
+                stats[name, default: KeywordStat()].entries.append(entry)
+                stats[name]!.firstSeen = Swift.min(stats[name]!.firstSeen, entry.day)
+                stats[name]!.lastSeen = Swift.max(stats[name]!.lastSeen, entry.day)
+            }
         }
-        return parts.joined(separator: " · ")
+        return stats
     }
 
-    /// Sub-title on the detail screen: "지금은 원칙 1순위 · 최신" / "지난해 원칙".
-    var detailSubtitle: String {
-        if isCurrent {
-            var s = "지금은 원칙 \(rank ?? 0)순위"
-            if isNew { s += " · 최신" }
-            return s
+    private static func isRankedBefore(_ lhs: String, _ rhs: String, _ stats: [String: KeywordStat]) -> Bool {
+        let l = stats[lhs]!, r = stats[rhs]!
+        if l.entries.count != r.entries.count { return l.entries.count > r.entries.count }
+        if l.lastSeen != r.lastSeen { return l.lastSeen > r.lastSeen }
+        return lhs < rhs
+    }
+
+    private static func weeklyCounts(_ days: [Date], weekStarts: [Date], calendar: Calendar) -> [Int] {
+        weekStarts.map { start in
+            let end = calendar.date(byAdding: .weekOfYear, value: 1, to: start) ?? start
+            return days.filter { $0 >= start && $0 < end }.count
         }
-        return "지난해 원칙"
-    }
-}
-
-// MARK: - Static helpers
-
-extension Principle {
-    /// Returns the recency-scale colour for this principle's rank.
-    var bubbleColor: Color {
-        let idx = min(max(colorIndex, 0), 4)
-        let light = LightColorHex.principleScale[idx]
-        let dark  = DarkColorHex.principleScale[idx]
-        return Color.mpa(light, dark: dark)
-    }
-}
-
-// MARK: - Sample data (design / preview)
-
-extension Principle {
-
-    static func sampleCurrent() -> [Principle] {
-        let cal = Calendar(identifier: .gregorian)
-        let d: (Int, Int, Int) -> Date = { y, m, day in
-            cal.date(from: DateComponents(year: 2026, month: m, day: day)) ?? .now
-        }
-
-        let ai = AIText(
-            text: "다른 사람의 말을 끝까지 듣고, 내 생각보다 더 질문을 먼저 꺼내는 태도예요.",
-            engine: .appleIntelligence,
-            generatedAt: d(2026, 10, 30),
-            sourceJournalIDs: []
-        )
-
-        return [
-            Principle(name: "경청", rank: 1, frequency: 7,
-                      firstSeenDate: d(2026, 9, 14), lastSeenDate: d(2026, 10, 27),
-                      isCurrent: true, category: .morning,
-                      principleDescription: ai,
-                      weeklyCounts: [0, 1, 2, 1, 0, 1, 1, 1],
-                      relatedJournalIDs: []),
-            Principle(name: "꾸준함", rank: 2, frequency: 5,
-                      firstSeenDate: d(2026, 9, 1), lastSeenDate: d(2026, 10, 12),
-                      isCore: true, isCurrent: true, category: .allDay,
-                      weeklyCounts: [1, 1, 1, 1, 0, 1, 0, 0],
-                      relatedJournalIDs: []),
-            Principle(name: "솔직함", rank: 3, frequency: 4,
-                      firstSeenDate: d(2026, 9, 1), lastSeenDate: d(2026, 10, 12),
-                      isCurrent: true, category: .morning,
-                      weeklyCounts: [1, 0, 0, 1, 1, 1, 0, 0],
-                      relatedJournalIDs: []),
-            Principle(name: "휴식", rank: 4, frequency: 3,
-                      firstSeenDate: d(2026, 10, 12), lastSeenDate: d(2026, 10, 30),
-                      isNew: true, isCurrent: true, category: .evening,
-                      weeklyCounts: [0, 0, 0, 0, 0, 0, 1, 2],
-                      relatedJournalIDs: []),
-            Principle(name: "감사", rank: 5, frequency: 2,
-                      firstSeenDate: d(2026, 10, 26), lastSeenDate: d(2026, 10, 26),
-                      isCurrent: true, category: .evening,
-                      weeklyCounts: [0, 0, 0, 0, 0, 0, 0, 2],
-                      relatedJournalIDs: []),
-        ]
-    }
-
-    static func samplePast() -> [Principle] {
-        let cal = Calendar(identifier: .gregorian)
-        let d: (Int, Int, Int) -> Date = { y, m, day in
-            cal.date(from: DateComponents(year: 2026, month: m, day: day)) ?? .now
-        }
-
-        return [
-            Principle(name: "인내", frequency: 1, firstSeenDate: d(2026, 9, 1), lastSeenDate: d(2026, 9, 22), isCurrent: false, appearancePeriod: "9월 1", weekDuration: 3),
-            Principle(name: "운동", frequency: 2, firstSeenDate: d(2026, 8, 1), lastSeenDate: d(2026, 8, 15), isCurrent: false, appearancePeriod: "8월", weekDuration: 2)
-        ]
-    }
-
-    static func sampleRelatedJournals() -> [Journal] {
-        let cal = Calendar(identifier: .gregorian)
-        let d: (Int, Int, Int) -> Date = { y, m, day in
-            cal.date(from: DateComponents(year: 2026, month: m, day: day)) ?? .now
-        }
-        return [
-            Journal(day: d(2026, 10, 27),
-                    title: "회의에서 말을 끊지 않기",
-                    body: "오늘 주간 회의에서 끝까지 들어 보기로 마음먹었다."),
-            Journal(day: d(2026, 10, 20),
-                    title: "엄마의 말 경청",
-                    body: "엄마가 전화하실 때 끝까지 듣고 대답했다."),
-            Journal(day: d(2026, 10, 12),
-                    title: "팀 회의에서 먼저 묻기",
-                    body: "리더 미팅에서 결론보다 질문을 먼저 꺼냈다."),
-        ]
     }
 }

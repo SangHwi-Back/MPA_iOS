@@ -79,6 +79,7 @@ import androidx.compose.ui.platform.LocalClipboard
 import com.example.mpa_android.R
 import com.example.mpa_android.model.AIConnectionState
 import com.example.mpa_android.model.AIKeyConnection
+import com.example.mpa_android.model.AIKeyTestFailure
 import com.example.mpa_android.model.AIProvider
 import com.example.mpa_android.model.AIUnavailableReason
 import com.example.mpa_android.model.switchCaption
@@ -266,7 +267,7 @@ private fun StatusCard(state: AIConnectionState) {
         is AIConnectionState.KeyError -> StatusCardBody(
             isWarning = true,
             title = "키를 확인해 주세요",
-            detail = "키가 만료되었거나 한도를 초과했을 수 있어요.",
+            detail = "키가 만료되었거나 올바르지 않아요.",
             caption = "일기 쓰기는 그대로 사용할 수 있어요.",
         )
     }
@@ -528,9 +529,8 @@ private fun KeyField(state: SettingsUiState, viewModel: SettingsViewModel) {
         isError = errorMessage != null,
         visualTransformation = if (isKeyVisible) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
-        supportingText = {
-            Text(errorMessage ?: state.selectedProvider.keyHint)
-        },
+        placeholder = { Text(state.selectedProvider.keyHint) },
+        supportingText = errorMessage?.let { message -> { Text(message) } },
         trailingIcon = {
             Row {
                 IconButton(onClick = { isKeyVisible = !isKeyVisible }) {
@@ -631,13 +631,25 @@ private fun ConnectionInfoSection(
         }
     }
 
+    // 4.4 다시 테스트 offline / server error: still connected, so a warning line, not an error.
     state.testFailure?.let { failure ->
-        Text(
-            text = failure.message,
-            fontSize = 13.sp,
-            color = MPAColor.DANGER.color(),
+        Row(
             modifier = Modifier.padding(horizontal = SettingsGutter, vertical = 4.dp),
-        )
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = ImageVector.vectorResource(R.drawable.ic_alert_dialog),
+                contentDescription = null,
+                tint = MPAColor.WARNING_TEXT.color(),
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                text = "${failure.message}. 키는 그대로 유지돼요.",
+                fontSize = 14.sp,
+                color = MPAColor.WARNING_TEXT.color(),
+            )
+        }
     }
     SettingsFootnote("연결을 해제하면 키가 Android 키 저장소에서 지워지고 외부 전송 동의도 철회돼요. 일기는 그대로 남아요.")
 }
@@ -879,6 +891,20 @@ private fun BeforeConfirmPreview() {
 private fun AfterConfirmPreview() {
     val viewModel = remember {
         previewSettingsViewModel(deviceUnavailable = null, onDeviceEnabled = false, connection = PreviewKeyConnection)
+    }
+    SettingsAIConnectionDetailScreen(viewModel = viewModel, onBack = {})
+}
+
+@Preview(name = "cloudAIConnectionFailed", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun CloudAIConnectionFailedPreview() {
+    val viewModel = remember {
+        previewSettingsViewModel(
+            deviceUnavailable = null,
+            onDeviceEnabled = false,
+            connection = PreviewKeyConnection,
+            keyTestFailure = AIKeyTestFailure.OFFLINE,
+        ).apply { retestConnection() }
     }
     SettingsAIConnectionDetailScreen(viewModel = viewModel, onBack = {})
 }

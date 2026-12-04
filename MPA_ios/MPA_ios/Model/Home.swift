@@ -162,9 +162,17 @@ extension AIChatError {
     }
 
     /// SF Symbol of an icon-only warning button (3.12).
+    /// There is no slashed bubble symbol, so `.blocked` draws its slash in the view (`homeWarningHasSlash`).
     var homeWarningSymbol: String {
-        self == .failed ? "xmark" : "wifi.slash"
+        switch self {
+        case .failed: return "xmark"
+        case .blocked: return "bubble.left"
+        default: return "wifi.slash"
+        }
     }
+
+    /// The blocked-answer icon is a bubble with a slash drawn over it (3.12).
+    var homeWarningHasSlash: Bool { self == .blocked }
 
     /// Accessibility label of the warning button (3.12).
     var homeWarningLabel: String {

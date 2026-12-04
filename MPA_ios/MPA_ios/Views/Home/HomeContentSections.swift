@@ -80,10 +80,11 @@ private struct HomeContentPrinciples: View {
     let onSelectTab: (ContentTab) -> Void
     
     @Environment(HomeViewModel.self) private var homeViewModel: HomeViewModel
+    @Environment(PrincipleStore.self) private var principleStore: PrincipleStore?
     
     var body: some View {
         HomePrinciplesSection(
-            principles: homeViewModel.entries.principles(),
+            principles: homeViewModel.entries.principles(preferences: principleStore?.preferences ?? PrinciplePreferences()),
             entryCount: homeViewModel.entries.count,
             onSeeAll: { onSelectTab(.principles) },
             onOpenEntry: onOpenEntry

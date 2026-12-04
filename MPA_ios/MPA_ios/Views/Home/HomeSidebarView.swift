@@ -25,6 +25,7 @@ import SwiftUI
 
 struct HomeSidebarView: View {
     @Environment(HomeViewModel.self) private var viewModel
+    @Environment(PrincipleStore.self) private var principleStore: PrincipleStore?
     
     let today: Date,
         onOpen: (Journal) -> Void,
@@ -179,7 +180,7 @@ struct HomeSidebarView: View {
             HomeRecentRow(entry: entry)
             let keywords = entry.visibleKeywords.prefix(Journal.maxKeywordsInList)
             if !keywords.isEmpty {
-                let principles = viewModel.entries.principles()
+                let principles = viewModel.entries.principles(preferences: principleStore?.preferences ?? PrinciplePreferences())
                 HStack(spacing: 8) {
                     ForEach(Array(keywords), id: \.name) { keyword in
                         HStack(spacing: 6) {

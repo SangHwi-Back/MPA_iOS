@@ -125,7 +125,7 @@ struct ContentView: View {
             // No AI: the 원칙 tab is hidden and the app becomes a plain diary (3 tabs, Part A 3.15).
             if isAIAvailable {
                 Tab(ContentTab.principles.title, image: iconName(for: .principles), value: .principles) {
-                    PrincipleView()
+                    PrincipleView(journalViewModel: journalViewModel)
                 }
             }
             Tab(ContentTab.settings.title, image: iconName(for: .settings), value: .settings) {

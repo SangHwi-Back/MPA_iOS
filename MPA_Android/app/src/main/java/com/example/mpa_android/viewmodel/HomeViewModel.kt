@@ -5,7 +5,9 @@ package com.example.mpa_android.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlin.uuid.Uuid
+import com.example.mpa_android.data.InMemoryPrincipleStorage
 import com.example.mpa_android.data.JournalRepository
+import com.example.mpa_android.data.PrincipleStore
 import com.example.mpa_android.data.ai.AIChatException
 import com.example.mpa_android.model.AIFeedback
 import com.example.mpa_android.model.AIText
@@ -17,6 +19,8 @@ import com.example.mpa_android.model.HomePrinciple
 import com.example.mpa_android.model.HomeWeekDay
 import com.example.mpa_android.model.Journal
 import com.example.mpa_android.model.JournalSensitiveContent
+import com.example.mpa_android.model.PrinciplePreferences
+import com.example.mpa_android.model.principleList
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -45,6 +49,8 @@ import kotlin.coroutines.cancellation.CancellationException
 /** Everything 오늘 shows. Derived values are computed here so the screen and the previews share them. */
 data class HomeUiState(
     val entries: List<Journal> = emptyList(),
+    /** Pins, hidden principles and renames from the 원칙 tab (spec principle 2). */
+    val principlePreferences: PrinciplePreferences = PrinciplePreferences(),
     val aiStatus: HomeAIStatus = HomeAIStatus.Available(com.example.mpa_android.model.AIEngine.GEMINI_NANO),
     /** Why the last AI call on 오늘 failed (3.12). A call result: never saved, cleared by a success or a connection change. */
     val chatFailure: AIChatException.Reason? = null,
@@ -70,7 +76,7 @@ data class HomeUiState(
     /** The latest entry written for today, if any. */
     val todayEntry: Journal? get() = entries.filter { it.day == today }.maxByOrNull { it.createdAt }
 
-    val principles: List<HomePrinciple> get() = HomeViewModel.principles(entries)
+    val principles: List<HomePrinciple> get() = HomeViewModel.principles(entries, principlePreferences)
 
     val weekDays: List<HomeWeekDay> get() = HomeViewModel.weekDays(today, weekOffset, entries)
 
@@ -121,14 +127,15 @@ data class HomeUiState(
 class HomeViewModel @Inject constructor(
     repository: JournalRepository,
     private val generator: HomeAIGenerator,
+    principleStore: PrincipleStore = PrincipleStore(InMemoryPrincipleStorage()),
 ) : ViewModel() {
 
     private val local = MutableStateFlow(HomeUiState())
     private var adviceFailures = 0
     private var summaryFailures = 0
 
-    val uiState: StateFlow<HomeUiState> = combine(repository.journals, local) { journals, state ->
-        state.copy(entries = journals)
+    val uiState: StateFlow<HomeUiState> = combine(repository.journals, principleStore.preferences, local) { journals, preferences, state ->
+        state.copy(entries = journals, principlePreferences = preferences)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, HomeUiState())
 
     init {
@@ -323,28 +330,22 @@ class HomeViewModel @Inject constructor(
         fun newestFirst(entries: List<Journal>): List<Journal> =
             entries.sortedWith(compareByDescending<Journal> { it.day }.thenByDescending { it.createdAt })
 
-        /** Top 5 keywords by entry count (ties: most recent first). Stages rank the 5 by last appearance. */
-        fun principles(entries: List<Journal>): List<HomePrinciple> {
-            val names = JournalDetailViewModel.topPrinciples(entries)
-            val lastSeen = names.associateWith { name ->
-                entries.filter { entry -> entry.visibleKeywords.any { it.name == name } }.maxOf { it.day }
-            }
-            val byRecency = names.sortedByDescending { lastSeen.getValue(it) }
-            return names.map { name ->
+        /** Home bubbles: the same list as the 원칙 tab, so pins, hidden principles and renames apply here too. */
+        fun principles(entries: List<Journal>, preferences: PrinciplePreferences = PrinciplePreferences()): List<HomePrinciple> =
+            entries.principleList(preferences).map { principle ->
                 val matching = entries.mapNotNull { entry ->
-                    entry.visibleKeywords.firstOrNull { it.name == name }?.let { entry to it.influence }
+                    entry.visibleKeywords.firstOrNull { it.name == principle.name }?.let { entry to it.influence }
                 }
                 HomePrinciple(
-                    name = name,
-                    count = matching.size,
-                    stage = byRecency.indexOf(name),
+                    name = principle.displayName,
+                    count = principle.count,
+                    stage = principle.stage,
                     related = matching
                         .sortedWith(compareByDescending<Pair<Journal, Double>> { it.second }.thenByDescending { it.first.day })
                         .take(RELATED_COUNT)
                         .map { it.first },
                 )
             }
-        }
 
         /** Monday-first week containing [today], shifted by [offset] weeks. */
         fun weekDays(today: LocalDate, offset: Int, entries: List<Journal>): List<HomeWeekDay> {

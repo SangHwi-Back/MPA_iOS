@@ -261,7 +261,11 @@ private fun HomeWarningButton(reason: AIChatException.Reason?, onClick: () -> Un
             if (text != null) {
                 Text(text, color = content, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             } else {
-                val icon = if (reason == AIChatException.Reason.FAILED) R.drawable.ic_warning_close else R.drawable.ic_network_off
+                val icon = when (reason) {
+                    AIChatException.Reason.FAILED -> R.drawable.ic_warning_close
+                    AIChatException.Reason.BLOCKED -> R.drawable.ic_chat_off
+                    else -> R.drawable.ic_network_off
+                }
                 Icon(
                     imageVector = ImageVector.vectorResource(icon),
                     contentDescription = null,
@@ -787,6 +791,11 @@ private fun PreviewChatFailedOffline() =
 @Composable
 private fun PreviewChatFailedOfflineDark() =
     PreviewHome(previewState(fullSamples, chatFailure = AIChatException.Reason.OFFLINE))
+
+@Preview(name = "chatFailedBlocked", heightDp = 1000)
+@Composable
+private fun PreviewChatFailedBlocked() =
+    PreviewHome(previewState(fullSamples, chatFailure = AIChatException.Reason.BLOCKED))
 
 @Preview(name = "chatFailedFailed", heightDp = 1000)
 @Composable

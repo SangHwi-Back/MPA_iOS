@@ -8,6 +8,20 @@
 import Foundation
 
 extension Array where Element == Journal {
+    /// Home bubbles: the same 5 as the 원칙 tab, so pins, hidden principles and renames apply here too.
+    func principles(preferences: PrinciplePreferences, relatedCount: Int = 3) -> [HomePrinciple] {
+        principleList(preferences: preferences).map { principle in
+            let related = compactMap { entry -> (Journal, Double)? in
+                guard let keyword = entry.visibleKeywords.first(where: { $0.name == principle.name }) else { return nil }
+                return (entry, keyword.influence)
+            }
+            .sorted { $0.1 == $1.1 ? $0.0.day > $1.0.day : $0.1 > $1.1 }
+            .prefix(relatedCount)
+            .map(\.0)
+            return HomePrinciple(name: principle.displayName, count: principle.count, stage: principle.stage, related: Array(related))
+        }
+    }
+
     /// Top 5 keywords by entry count (ties: most recent first). Stages rank the 5 by last appearance.
     func principles(relatedCount: Int = 3) -> [HomePrinciple] {
         let names = topPrinciples()

@@ -45,10 +45,12 @@ import com.example.mpa_android.ui.view.TabViewContentsModel
 import com.example.mpa_android.ui.view.journal.JournalCollectionScreen
 import com.example.mpa_android.ui.view.journal.JournalDetailScreen
 import com.example.mpa_android.ui.view.journal.JournalEditorScreen
+import com.example.mpa_android.ui.view.principle.PrincipleDetailScreen
 import com.example.mpa_android.ui.view.settings.SettingsAIConnectionDetailScreen
 import com.example.mpa_android.ui.view.settings.SettingsInformationPrivacyDescriptionScreen
 import com.example.mpa_android.viewmodel.JournalDetailViewModel
 import com.example.mpa_android.viewmodel.JournalViewModel
+import com.example.mpa_android.viewmodel.PrincipleViewModel
 import com.example.mpa_android.viewmodel.SettingsViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import java.time.LocalDate
@@ -61,6 +63,9 @@ const val SETTINGS_PRIVACY_DESCRIPTION_ROUTE = "settings-privacy-description"
 const val JOURNAL_DETAIL_ROUTE = "journal-detail"
 const val JOURNAL_DETAIL_PATTERN = "$JOURNAL_DETAIL_ROUTE/{${JournalDetailViewModel.ARG_JOURNAL_ID}}"
 const val JOURNAL_COLLECTION_ROUTE = "journal-collection"
+const val PRINCIPLE_DETAIL_ROUTE = "principle-detail"
+const val PRINCIPLE_DETAIL_NAME_ARG = "name"
+const val PRINCIPLE_DETAIL_PATTERN = "$PRINCIPLE_DETAIL_ROUTE/{$PRINCIPLE_DETAIL_NAME_ARG}"
 const val JOURNAL_COLLECTION_KEYWORD_ARG = "keyword"
 const val JOURNAL_COLLECTION_PATTERN = "$JOURNAL_COLLECTION_ROUTE/{$JOURNAL_COLLECTION_KEYWORD_ARG}"
 
@@ -132,6 +137,7 @@ fun App() {
     val journalViewModel: JournalViewModel = hiltViewModel()
     // Shared by the settings list and the AI connection screen.
     val settingsViewModel: SettingsViewModel = hiltViewModel()
+    val principleViewModel: PrincipleViewModel = hiltViewModel()
     val currentRoute = navBackStackEntry?.destination?.route
     val journals by journalViewModel.visibleJournals.collectAsState()
     val settingsState by settingsViewModel.uiState.collectAsState()
@@ -199,7 +205,8 @@ fun App() {
                 !globalModel.isJournalSearchActive &&
                 currentRoute != SETTINGS_AI_CONNECTION_ROUTE &&
                 currentRoute != SETTINGS_PRIVACY_DESCRIPTION_ROUTE &&
-                currentRoute != JOURNAL_DETAIL_PATTERN
+                currentRoute != JOURNAL_DETAIL_PATTERN &&
+                currentRoute != PRINCIPLE_DETAIL_PATTERN
             ) {
                 NavigationBar(
                     containerColor = MPAColor.CONTAINER.color(),
@@ -253,7 +260,8 @@ fun App() {
                 currentRoute != TabDestination.JOURNAL.route &&
                 currentRoute != TabDestination.SETTINGS.route &&
                 currentRoute != SETTINGS_AI_CONNECTION_ROUTE &&
-                currentRoute != SETTINGS_PRIVACY_DESCRIPTION_ROUTE
+                currentRoute != SETTINGS_PRIVACY_DESCRIPTION_ROUTE &&
+                currentRoute != PRINCIPLE_DETAIL_PATTERN
             ) {
                 WriteJournalFloatingActionButton(
                     isHome = currentRoute == TabDestination.TODAY.route,
@@ -288,7 +296,7 @@ fun App() {
                                 selectTab = { selectTab(it) },
                                 onDrawTopAppBar = { dynamicTopAppBar(it) },
                                 openEditor = { date, prompt -> openEditor(date, prompt) }
-                            ), settingsViewModel, journalViewModel)
+                            ), settingsViewModel, journalViewModel, principleViewModel)
                         }
                     }
                     composable(JOURNAL_DETAIL_PATTERN) {
@@ -317,6 +325,18 @@ fun App() {
                                     launchSingleTop = true
                                 }
                             },
+                        )
+                    }
+                    composable(PRINCIPLE_DETAIL_PATTERN) { entry ->
+                        PrincipleDetailScreen(
+                            name = entry.arguments?.getString(PRINCIPLE_DETAIL_NAME_ARG).orEmpty(),
+                            journals = journals,
+                            viewModel = principleViewModel,
+                            onBack = { navController.popBackStack() },
+                            onOpenEntry = { navController.navigate("$JOURNAL_DETAIL_ROUTE/${it.id}") },
+                            onOpenAll = { navController.navigate("$JOURNAL_COLLECTION_ROUTE/${Uri.encode(it)}") },
+                            onHidden = { navController.popBackStack() },
+                            dynamicTopAppBar = { dynamicTopAppBar(it) },
                         )
                     }
                     composable(JOURNAL_COLLECTION_PATTERN) { entry ->

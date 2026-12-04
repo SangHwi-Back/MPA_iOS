@@ -18,6 +18,7 @@ struct HomeContentRegularColumns: View {
     let onConnectKey: () -> Void
     
     @Environment(HomeViewModel.self) private var homeViewModel: HomeViewModel
+    @Environment(PrincipleStore.self) private var principleStore: PrincipleStore?
     
     var body: some View {
         VStack {
@@ -31,7 +32,7 @@ struct HomeContentRegularColumns: View {
             )
             if homeViewModel.layout == .full {
                 HomePrinciplesSection(
-                    principles: homeViewModel.entries.principles(),
+                    principles: homeViewModel.entries.principles(preferences: principleStore?.preferences ?? PrinciplePreferences()),
                     entryCount: homeViewModel.entries.count,
                     showsBubbleBackground: true,
                     onSeeAll: { onSelectTab(.principles) },

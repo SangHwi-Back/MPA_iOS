@@ -12,6 +12,7 @@ import com.example.mpa_android.ui.view.journal.JournalScreen
 import com.example.mpa_android.ui.view.principle.PrincipleScreen
 import com.example.mpa_android.ui.view.settings.SettingsScreen
 import com.example.mpa_android.viewmodel.JournalViewModel
+import com.example.mpa_android.viewmodel.PrincipleViewModel
 import com.example.mpa_android.viewmodel.SettingsViewModel
 import java.time.LocalDate
 
@@ -31,6 +32,7 @@ fun TabViewContents(
     // (a key connected on the AI connection screen, an entry saved from the editor).
     settingsViewModel: SettingsViewModel,
     journalViewModel: JournalViewModel,
+    principleViewModel: PrincipleViewModel,
 ) {
     val settingsState by settingsViewModel.uiState.collectAsState()
     val journals by journalViewModel.visibleJournals.collectAsState()
@@ -60,6 +62,9 @@ fun TabViewContents(
             scrollToTopSignal = globalModel.journalScrollToTopSignal,
         )
         TabDestination.PRINCIPAL -> PrincipleScreen(
+            journals = journals,
+            viewModel = principleViewModel,
+            onOpenPrinciple = { navController.navigate("$PRINCIPLE_DETAIL_ROUTE/${Uri.encode(it)}") },
             dynamicTopAppBar = { model.onDrawTopAppBar(it) },
         )
         TabDestination.SETTINGS -> SettingsScreen(

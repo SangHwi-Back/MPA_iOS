@@ -16,6 +16,7 @@ struct MPA_iosApp: App {
     @State private var journalViewModel: JournalViewModel
     @State private var homeViewModel: HomeViewModel
     @State private var settingsViewModel: SettingsViewModel
+    @State private var principleStore = PrincipleStore()
     private let journalCommentGenerator: any JournalCommentGenerating
 
     init() {
@@ -76,6 +77,7 @@ struct MPA_iosApp: App {
             .environment(journalViewModel)
             .environment(homeViewModel)
             .environment(settingsViewModel)
+            .environment(principleStore)
             .environment(\.hingeStatus, hingeStatus)
             .environment(\.journalCommentGenerator, journalCommentGenerator)
             .transition(.opacity)

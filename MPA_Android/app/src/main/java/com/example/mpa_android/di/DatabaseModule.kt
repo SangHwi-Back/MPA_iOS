@@ -7,6 +7,8 @@ import com.example.mpa_android.data.JournalPreferences
 import com.example.mpa_android.data.JournalRepository
 import com.example.mpa_android.data.JournalRepositoryImpl
 import com.example.mpa_android.data.SharedJournalPreferences
+import com.example.mpa_android.data.PrincipleStorage
+import com.example.mpa_android.data.SharedPrincipleStorage
 import com.example.mpa_android.data.local.JournalDao
 import com.example.mpa_android.data.local.MPADatabase
 import dagger.Binds
@@ -46,4 +48,8 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindJournalPreferences(impl: SharedJournalPreferences): JournalPreferences
+
+    @Binds
+    @Singleton
+    abstract fun bindPrincipleStorage(impl: SharedPrincipleStorage): PrincipleStorage
 }

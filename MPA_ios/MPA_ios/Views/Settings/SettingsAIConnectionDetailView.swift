@@ -136,7 +136,7 @@ struct SettingsAIConnectionDetailView: View {
             StatusCard(
                 kind: .warning,
                 title: "키를 확인해 주세요",
-                detail: "키가 만료되었거나 한도를 초과했을 수 있어요.",
+                detail: "키가 만료되었거나 올바르지 않아요.",
                 caption: "일기 쓰기는 그대로 사용할 수 있어요.",
                 isRegular: isRegular
             )
@@ -387,11 +387,16 @@ struct SettingsAIConnectionDetailView: View {
                 .disabled(viewModel.isRetesting)
             }
 
+            // 4.4 다시 테스트 offline / server error: still connected, so a warning line, not an error.
             if let failure = viewModel.testFailure {
-                Text(failure.message)
-                    .font(.system(size: 13))
-                    .foregroundStyle(Color.DANGER)
-                    .padding(.leading, 16)
+                Label {
+                    Text("\(failure.message). 키는 그대로 유지돼요.")
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle")
+                }
+                .font(.system(size: 14))
+                .foregroundStyle(Color.WARNING_TEXT)
+                .padding(.leading, 16)
             }
         }
     }

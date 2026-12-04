@@ -145,6 +145,16 @@ private struct HomeContentToolbar: ToolbarContent {
             } else {
                 Image(systemName: reason.homeWarningSymbol)
                     .foregroundStyle(Color.ON_STATUS)
+                    .overlay {
+                        if reason.homeWarningHasSlash {
+                            // The tint-colored outline cuts a gap in the bubble, like SF Symbols' slash variants.
+                            Capsule()
+                                .fill(Color.ON_STATUS)
+                                .frame(width: 2, height: 22)
+                                .background(Capsule().stroke(warningTint, lineWidth: 2))
+                                .rotationEffect(.degrees(-45))
+                        }
+                    }
             }
         } else {
             Image(systemName: "exclamationmark.triangle.fill")

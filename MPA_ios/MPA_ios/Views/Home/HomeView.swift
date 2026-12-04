@@ -317,6 +317,10 @@ private func homeSidebarPreviewModel(entries: [Journal]) -> JournalViewModel {
     HomePreviewHost(model: homePreviewModel(entries: homeFullSamples, chatFailure: .offline))
 }
 
+#Preview("chatFailedBlocked") {
+    HomePreviewHost(model: homePreviewModel(entries: homeFullSamples, chatFailure: .blocked))
+}
+
 #Preview("chatFailedFailed") {
     HomePreviewHost(model: homePreviewModel(entries: homeFullSamples, chatFailure: .failed))
 }

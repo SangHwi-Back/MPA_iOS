@@ -304,8 +304,9 @@ internal fun previewSettingsViewModel(
     deviceUnavailable: AIUnavailableReason?,
     onDeviceEnabled: Boolean? = null,
     connection: AIKeyConnection? = null,
+    keyTestFailure: com.example.mpa_android.model.AIKeyTestFailure? = null,
 ) = SettingsViewModel(
-    { _, _ -> null },
+    { _, _ -> keyTestFailure },
     { deviceUnavailable },
     InMemoryAIKeyStore(connection?.let { StoredAIKey("AIzaSyPreview3f9", it) }),
     AIKeyRejections(),
