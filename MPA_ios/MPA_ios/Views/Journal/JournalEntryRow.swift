@@ -40,6 +40,7 @@ struct JournalEntryRow: View {
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(Color.TEXT_PRIMARY)
                     .lineLimit(1)
+                    .accessibilityIdentifier(AccessibilityID.Journal.entryTitle)
 
                 Text(highlighted(bodyText ?? entry.previewText))
                     .font(.system(size: 14))

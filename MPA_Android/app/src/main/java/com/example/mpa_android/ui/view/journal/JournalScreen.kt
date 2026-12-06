@@ -105,6 +105,39 @@ internal data class JournalActions(
     val onSearchActiveChange: (Boolean) -> Unit = {},
 )
 
+/*
+ # uitest
+ ## 개요
+ - JournalView 는 일기를 쉽게 검색하고 생성하는 뷰 역할을 한다
+ - 기기에 상관없이 같은 테스트를 진행한다
+ ## 용어 정리
+ - 준비 상태 (테스트 실행 인자로 만든다)
+   - `[빈 상태]` : 일기 0개
+ - `<오늘 yyyy-MM>`, `<오늘 yyyy-MM-dd>` : 테스트를 실행하는 날짜를 그 형식으로 쓴 값
+ ## 테스트할 요소
+ - 공통: `journal.screen` 이 보인다
+ - [빈 상태] 공통: 시나리오 "일기 작성 후 목록·캘린더·상세"
+   1. `journal.empty.write` 을 누르면 `editor.screen` 이 보인다
+   2. `editor.title`, `editor.body` 에 아무 내용이나 입력하고, 입력한 내용과 `editor.date` 내용을 기억해 놓은 뒤 `editor.done` 을 누른다
+   3. `journal.modeToggle.list` 를 누르면 `journal.list.<오늘 yyyy-MM>.item.1` 이 보이고 `journal.list.<오늘 yyyy-MM>.item.2` 는 없다
+   4. `journal.list.<오늘 yyyy-MM>.item.1` 을 누르면 `detail.screen` 이 보인다
+   5. `detail.edit` 을 누르면 `editor.screen` 이 보인다. 기억해 놓은 내용이 `editor.title`, `editor.body`, `editor.date` 에 정확히 들어있는지 확인한다
+   6. `editor.close` 를 누르면 `journal.screen` 이 보인다
+   7. `journal.modeToggle.calendar` 를 누르면 `journal.calendar`, `journal.calendar.month`, `journal.calendar.prev`, `journal.calendar.next`, `journal.calendar.day.<오늘 yyyy-MM-dd>` 가 보인다
+   8. `journal.calendar.day.<오늘 yyyy-MM-dd>` 를 눌렀을 경우 `journal.calendar.entry.1` 이 보이거나 `detail.screen` 이 보인다. `detail.screen` 이 보이지 않을 경우 `journal.calendar.day.<오늘 yyyy-MM-dd>` 을 한번 더 누른다.
+   9. `detail.back` 을 누르면 `journal.screen` 이 보인다
+ - [빈 상태] 공통: 시나리오 "검색"
+   1. `journal.empty.write` 을 누르면 `editor.screen` 이 보인다
+   2. `editor.title`, `editor.body` 에 아무 내용이나 입력하고, 입력한 `editor.title` 내용을 기억해 놓은 뒤 `editor.done` 을 누른다
+   3. `journal.search` 를 누르면 `journal.search.recent.1`, `journal.search.keyword.1`, `journal.search.result.1` 이 모두 없다
+   4. `journal.search.field` 에 "aaaaaaaa" 를 입력하면 `journal.search.noResults` 가 보인다
+   5. `journal.search.clear` 를 누르고 `journal.search.field` 를 탭하여 키보드를 호출한 뒤 기억해 놓은 제목을 입력하고 키보드 내 Search 버튼을 누른다. `journal.search.result.1` 이 보인다
+   6. `journal.search.result.1` 을 누르면 `detail.screen` 이 보인다
+   7. `detail.back` 을 누르면 `journal.screen` 이 보인다
+   8. `journal.search` 를 누르면 `journal.search.recent.1` 이 보인다
+   9. `journal.search.recent.1` 의 내용을 기억해 놓은 뒤 누르면, 기억해 놓은 내용이 `journal.search.field` 에 정확히 들어있는지 확인한다
+   10. `journal.search.result.1` 이 보이고, 누르면 `detail.screen` 이 보인다
+ */
 @Composable
 fun JournalScreen(
     viewModel: JournalViewModel = hiltViewModel(),

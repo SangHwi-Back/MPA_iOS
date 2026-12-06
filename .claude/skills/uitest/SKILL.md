@@ -138,6 +138,7 @@ argument-hint: <화면 종류> [화면 이름] [ios | android] [-- 추가 지시
   - 없다: `XCTAssertFalse(el.waitForExistence(timeout: 2))`
   - 누르면: `el.tap()`
 - 입력한다 ("아무 내용이나 입력"): `el.tap()` 후 `el.typeText("uitest <단계 번호>")`
+- 키보드의 검색(Return) 버튼을 누른다 ("키보드 내 Search 버튼을 누른다" 등): 그 텍스트 필드에 `el.typeText("\n")`. 키보드 버튼 라벨은 기기 언어를 따르므로 `app.keyboards.buttons[...]` 로 찾지 않는다
 - 기억한다 ("내용을 기억해 놓는다"): 텍스트 필드는 `el.value as? String`, 그 밖의 요소는 `el.label` 을 변수에 저장한다
 - 값을 확인한다 ("정확히 들어있는지 확인한다"): 같은 방법으로 읽은 값을 `XCTAssertEqual` 로 기억한 값과 비교한다
 - 날짜를 고른다 ("어제 날짜를 고르고"): 날짜 칸에는 식별자가 없으므로 피커 안에서 그 날짜의 **표시 문구**로 버튼을 찾아 누른다. 날짜는 `Calendar.current` 로 오늘에서 계산하고, 표시 문구는 기기 로케일의 `DateFormatter` 로 만든다. 달이 바뀌는 경우(예: 1일에 어제)는 이전 달 버튼을 먼저 누른다. 고른 뒤 피커의 확인 버튼(식별자 있음)을 누른다
@@ -153,6 +154,7 @@ argument-hint: <화면 종류> [화면 이름] [ios | android] [-- 추가 지시
   - 없다: `assertDoesNotExist()`
   - 누르면: `performClick()`
 - 입력한다: `performTextInput("uitest <단계 번호>")`
+- 키보드의 검색(Return) 버튼을 누른다: 그 텍스트 필드 노드에 `performImeAction()`. 필드의 `ImeAction` 에 맞는 `KeyboardActions` 가 실행된다
 - 기억한다: `fetchSemanticsNode().config` 에서 텍스트 필드는 `SemanticsProperties.EditableText`, 그 밖의 요소는 `SemanticsProperties.Text` 를 읽어 변수에 저장한다
 - 값을 확인한다: 같은 방법으로 읽은 값을 `assertEquals` 로 기억한 값과 비교한다
 - 날짜를 고른다: 피커 안에서 그 날짜의 표시 문구(접근성 라벨)로 노드를 찾아 `performClick()` 한다. 날짜는 `LocalDate.now()` 에서 계산하고, 달이 바뀌면 이전 달 버튼을 먼저 누른다. 고른 뒤 피커의 확인 버튼(태그 있음)을 누른다

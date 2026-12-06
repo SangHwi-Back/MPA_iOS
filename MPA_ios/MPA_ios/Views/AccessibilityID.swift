@@ -115,6 +115,7 @@ enum AccessibilityID {
         static func listItem(_ month: Date, _ index: Int) -> String { "\(listMonth(month)).item.\(index)" }
         static func listItemDelete(_ month: Date, _ index: Int) -> String { "\(listItem(month, index)).delete" }
 
+        static let entryTitle = "journal.entry.title"
         static let entryMenuEdit = "journal.entryMenu.edit"
         static let entryMenuShare = "journal.entryMenu.share"
         static let entryMenuDelete = "journal.entryMenu.delete"
