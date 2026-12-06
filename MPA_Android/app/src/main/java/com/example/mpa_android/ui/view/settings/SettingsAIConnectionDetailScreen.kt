@@ -83,6 +83,10 @@ import com.example.mpa_android.model.AIKeyTestFailure
 import com.example.mpa_android.model.AIProvider
 import com.example.mpa_android.model.AIUnavailableReason
 import com.example.mpa_android.model.switchCaption
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import com.example.mpa_android.ui.TestTags
 import com.example.mpa_android.ui.theme.MPAColor
 import com.example.mpa_android.viewmodel.SettingsUiState
 import com.example.mpa_android.viewmodel.SettingsViewModel
@@ -729,7 +733,11 @@ private fun ConsentSheetContent(
     onCancel: () -> Unit,
 ) {
     Column(
-        modifier = modifier
+        // The sheet is a separate window, so the app root's testTagsAsResourceId does not reach it.
+        modifier = Modifier
+            .testTag(TestTags.AIConsentSheet.SCREEN)
+            .semantics { testTagsAsResourceId = true }
+            .then(modifier)
             .fillMaxWidth()
             .padding(horizontal = 24.dp)
             .padding(bottom = 24.dp),
@@ -748,6 +756,7 @@ private fun ConsentSheetContent(
             Spacer(Modifier.height(12.dp))
             Text(
                 text = "일기 내용이 ${provider.companyName} 서버로 전송돼요",
+                modifier = Modifier.testTag(TestTags.AIConsentSheet.TITLE),
                 fontFamily = FontFamily.Serif,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 22.sp,
@@ -756,24 +765,28 @@ private fun ConsentSheetContent(
             Spacer(Modifier.height(10.dp))
             Text(
                 text = "AI 분석을 위해 일기 내용이 선택한 제공자(${provider.companyName}) 서버로 전송됩니다. 요금과 데이터 처리는 입력한 키의 계정 정책을 따릅니다.",
+                modifier = Modifier.testTag(TestTags.AIConsentSheet.MESSAGE),
                 fontSize = 15.sp,
                 lineHeight = 23.sp,
                 color = MPAColor.TEXT_PRIMARY.color(),
             )
             ConsentDivider(top = 16.dp, bottom = 14.dp)
-            ConsentRow(isSent = true) {
-                append("가능하면 기기에서 줄인 ")
-                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("요약·키워드") }
-                append("만 보내요")
+            Column(modifier = Modifier.testTag(TestTags.AIConsentSheet.SCOPE)) {
+                ConsentRow(isSent = true, modifier = Modifier.testTag(TestTags.AIConsentSheet.scopeItem(1))) {
+                    append("가능하면 기기에서 줄인 ")
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("요약·키워드") }
+                    append("만 보내요")
+                }
+                ConsentRow(isSent = true, modifier = Modifier.testTag(TestTags.AIConsentSheet.scopeItem(2))) { append("조언에 꼭 필요할 때만 본문 일부를 보내요") }
+                ConsentRow(isSent = false, modifier = Modifier.testTag(TestTags.AIConsentSheet.scopeItem(3))) { append("사진과 사진 캡션은 보내지 않아요") }
+                ConsentRow(isSent = false, modifier = Modifier.testTag(TestTags.AIConsentSheet.scopeItem(4))) { append("개발자 서버는 거치지 않아요") }
             }
-            ConsentRow(isSent = true) { append("조언에 꼭 필요할 때만 본문 일부를 보내요") }
-            ConsentRow(isSent = false) { append("사진과 사진 캡션은 보내지 않아요") }
-            ConsentRow(isSent = false) { append("개발자 서버는 거치지 않아요") }
             ConsentDivider(top = 6.dp, bottom = 12.dp)
             Text(
                 text = "동의는 설정 › AI 연결의 ‘연결 해제’로 언제든 철회할 수 있어요.",
                 fontSize = 13.sp,
                 color = MPAColor.TEXT_SECONDARY.color(),
+                modifier = Modifier.testTag(TestTags.AIConsentSheet.WITHDRAW_NOTE),
             )
         }
 
@@ -783,6 +796,7 @@ private fun ConsentSheetContent(
                 onClick = onCancel,
                 border = BorderStroke(1.dp, MPAColor.TEXT_TERTIARY.color()),
                 modifier = Modifier
+                    .testTag(TestTags.AIConsentSheet.CANCEL)
                     .weight(1f)
                     .height(48.dp),
             ) {
@@ -795,6 +809,7 @@ private fun ConsentSheetContent(
                     contentColor = MPAColor.BRAND_ON_PRIMARY.color(),
                 ),
                 modifier = Modifier
+                    .testTag(TestTags.AIConsentSheet.AGREE)
                     .weight(1.9f)
                     .height(48.dp),
             ) {
@@ -815,10 +830,11 @@ private fun ConsentDivider(top: androidx.compose.ui.unit.Dp, bottom: androidx.co
 @Composable
 private fun ConsentRow(
     isSent: Boolean,
+    modifier: Modifier = Modifier,
     text: androidx.compose.ui.text.AnnotatedString.Builder.() -> Unit,
 ) {
     Row(
-        modifier = Modifier.padding(bottom = 14.dp),
+        modifier = modifier.padding(bottom = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Icon(

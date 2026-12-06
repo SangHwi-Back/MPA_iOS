@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -56,7 +56,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -72,6 +74,7 @@ import com.example.mpa_android.model.Principle
 import com.example.mpa_android.model.PrinciplePreferences
 import com.example.mpa_android.model.hiddenPrincipleNames
 import com.example.mpa_android.model.principleList
+import com.example.mpa_android.ui.TestTags
 import com.example.mpa_android.ui.theme.MPAColor
 import com.example.mpa_android.viewmodel.PrincipleViewModel
 import java.time.LocalDate
@@ -110,15 +113,21 @@ fun PrincipleScreen(
             trailingSection = {
                 var isMenuExpanded by remember { mutableStateOf(false) }
                 Box {
-                    IconButton(onClick = { isMenuExpanded = true }) {
+                    IconButton(onClick = { isMenuExpanded = true }, modifier = Modifier.testTag(TestTags.Principle.MORE)) {
                         Icon(
                             imageVector = ImageVector.vectorResource(R.drawable.ic_more_vert),
                             contentDescription = "원칙 더보기",
                             tint = MPAColor.TEXT_PRIMARY.color(),
                         )
                     }
-                    DropdownMenu(expanded = isMenuExpanded, onDismissRequest = { isMenuExpanded = false }) {
+                    DropdownMenu(
+                        expanded = isMenuExpanded,
+                        onDismissRequest = { isMenuExpanded = false },
+                        // Popups are separate windows, so the app root's testTagsAsResourceId does not reach them.
+                        modifier = Modifier.semantics { testTagsAsResourceId = true },
+                    ) {
                         DropdownMenuItem(
+                            modifier = Modifier.testTag(TestTags.Principle.MORE_HIDDEN),
                             text = { Text("숨긴 원칙 보기($hiddenCount)") },
                             enabled = hiddenCount > 0,
                             onClick = {
@@ -144,11 +153,11 @@ fun PrincipleScreen(
         if (result == SnackbarResult.ActionPerformed) viewModel.undoHide() else viewModel.clearPendingHide()
     }
 
-    Box(Modifier.fillMaxSize().background(MPAColor.CANVAS.color())) {
+    Box(Modifier.testTag(TestTags.Principle.SCREEN).fillMaxSize().background(MPAColor.CANVAS.color())) {
         if (journals.size < Principle.MINIMUM_ENTRIES) {
-            PrincipleProgressScreen(count = journals.size, modifier = Modifier.padding(16.dp))
+            PrincipleProgressScreen(count = journals.size, modifier = Modifier.testTag(TestTags.Principle.EMPTY).padding(16.dp))
         } else {
-            LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
+            LazyColumn(modifier = Modifier.testTag(TestTags.Principle.CURRENT), contentPadding = PaddingValues(bottom = 96.dp)) {
                 item {
                     Text(
                         text = "지금의 원칙",
@@ -158,9 +167,10 @@ fun PrincipleScreen(
                         modifier = Modifier.padding(start = 20.dp, top = 8.dp, bottom = 4.dp),
                     )
                 }
-                items(principles, key = { it.name }) { principle ->
+                itemsIndexed(principles, key = { _, it -> it.name }) { index, principle ->
                     PrincipleRowScreen(
                         principle = principle,
+                        index = index + 1,
                         onClick = { onOpenPrinciple(principle.name) },
                         onTogglePin = { if (!viewModel.togglePin(principle.name)) isPinLimitPresented = true },
                         onHide = { viewModel.hide(principle.name) },
@@ -175,11 +185,13 @@ fun PrincipleScreen(
             modifier = Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = 88.dp),
         ) { data ->
             Snackbar(
+                modifier = Modifier.testTag(TestTags.Principle.UNDO_TOAST),
                 shape = RoundedCornerShape(8.dp),
                 action = data.visuals.actionLabel?.let { label ->
                     {
                         TextButton(
                             onClick = { data.performAction() },
+                            modifier = Modifier.testTag(TestTags.Principle.UNDO_TOAST_UNDO),
                             colors = ButtonDefaults.textButtonColors(contentColor = SnackbarDefaults.actionColor),
                         ) { Text(label) }
                     }
@@ -191,15 +203,20 @@ fun PrincipleScreen(
     if (isPinLimitPresented) {
         AlertDialog(
             onDismissRequest = { isPinLimitPresented = false },
+            // Dialogs are separate windows, so the app root's testTagsAsResourceId does not reach them.
+            modifier = Modifier.testTag(TestTags.Principle.PIN_LIMIT_ALERT).semantics { testTagsAsResourceId = true },
             title = { Text("고정은 2개까지 할 수 있어요") },
             text = { Text("다른 원칙의 고정을 풀고 다시 시도해 주세요.") },
-            confirmButton = { TextButton(onClick = { isPinLimitPresented = false }) { Text("확인") } },
+            confirmButton = {
+                TextButton(onClick = { isPinLimitPresented = false }, modifier = Modifier.testTag(TestTags.Principle.PIN_LIMIT_ALERT_CONFIRM)) { Text("확인") }
+            },
         )
     }
 
     if (isHiddenListPresented) {
         ModalBottomSheet(onDismissRequest = { isHiddenListPresented = false }) {
-            Column(Modifier.padding(bottom = 24.dp)) {
+            // Sheets are separate windows, so the app root's testTagsAsResourceId does not reach them.
+            Column(Modifier.testTag(TestTags.Principle.HIDDEN_LIST).semantics { testTagsAsResourceId = true }.padding(bottom = 24.dp)) {
                 Text(
                     "숨긴 원칙",
                     fontWeight = FontWeight.Bold,
@@ -211,12 +228,12 @@ fun PrincipleScreen(
                     Text(
                         "숨긴 원칙이 없어요",
                         color = MPAColor.TEXT_SECONDARY.color(),
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                        modifier = Modifier.testTag(TestTags.Principle.HIDDEN_LIST_EMPTY).padding(horizontal = 20.dp, vertical = 12.dp),
                     )
                 }
-                hiddenNames.forEach { name ->
+                hiddenNames.forEachIndexed { index, name ->
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp).height(56.dp),
+                        modifier = Modifier.testTag(TestTags.Principle.hiddenListItem(index + 1)).fillMaxWidth().padding(start = 20.dp, end = 8.dp).height(56.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
@@ -225,7 +242,10 @@ fun PrincipleScreen(
                             color = MPAColor.TEXT_PRIMARY.color(),
                             modifier = Modifier.weight(1f),
                         )
-                        TextButton(onClick = { viewModel.unhide(name) }) { Text("다시 보이기") }
+                        TextButton(
+                            onClick = { viewModel.unhide(name) },
+                            modifier = Modifier.testTag(TestTags.Principle.hiddenListItemUnhide(index + 1)),
+                        ) { Text("다시 보이기") }
                     }
                 }
             }
@@ -237,6 +257,7 @@ fun PrincipleScreen(
 @Composable
 private fun PrincipleRowScreen(
     principle: Principle,
+    index: Int,
     onClick: () -> Unit,
     onTogglePin: () -> Unit,
     onHide: () -> Unit,
@@ -244,6 +265,7 @@ private fun PrincipleRowScreen(
     var isMenuExpanded by remember { mutableStateOf(false) }
     Row(
         modifier = Modifier
+            .testTag(TestTags.Principle.currentItem(index))
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .padding(start = 20.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
@@ -292,15 +314,21 @@ private fun PrincipleRowScreen(
             )
         }
         Box {
-            IconButton(onClick = { isMenuExpanded = true }) {
+            IconButton(onClick = { isMenuExpanded = true }, modifier = Modifier.testTag(TestTags.Principle.currentItemMenu(index))) {
                 Icon(
                     imageVector = ImageVector.vectorResource(R.drawable.ic_more_vert),
                     contentDescription = "${principle.displayName} 더보기",
                     tint = MPAColor.TEXT_SECONDARY.color(),
                 )
             }
-            DropdownMenu(expanded = isMenuExpanded, onDismissRequest = { isMenuExpanded = false }) {
+            DropdownMenu(
+                expanded = isMenuExpanded,
+                onDismissRequest = { isMenuExpanded = false },
+                // Popups are separate windows, so the app root's testTagsAsResourceId does not reach them.
+                modifier = Modifier.semantics { testTagsAsResourceId = true },
+            ) {
                 DropdownMenuItem(
+                    modifier = Modifier.testTag(TestTags.Principle.currentItemPin(index)),
                     text = { Text(if (principle.isPinned) "고정 해제" else "고정") },
                     onClick = {
                         isMenuExpanded = false
@@ -308,6 +336,7 @@ private fun PrincipleRowScreen(
                     },
                 )
                 DropdownMenuItem(
+                    modifier = Modifier.testTag(TestTags.Principle.currentItemHide(index)),
                     text = { Text("숨기기") },
                     onClick = {
                         isMenuExpanded = false
@@ -338,7 +367,7 @@ private fun PrincipleProgressScreen(count: Int, modifier: Modifier = Modifier) {
             color = MPAColor.TEXT_PRIMARY.color(),
         )
         Row(
-            modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "원칙 분석까지 $count / $threshold" },
+            modifier = Modifier.testTag(TestTags.Principle.EMPTY_PROGRESS).semantics(mergeDescendants = true) { contentDescription = "원칙 분석까지 $count / $threshold" },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {

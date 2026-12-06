@@ -36,6 +36,8 @@ struct PrincipleView: View {
     var body: some View {
         NavigationStack(path: $path) {
             content
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier(AccessibilityID.Principle.screen)
                 .background(Color.CANVAS)
                 .navigationTitle("원칙")
                 .navigationSubtitle(entries.count >= Principle.minimumEntries ? subtitle : "")
@@ -49,6 +51,7 @@ struct PrincipleView: View {
         }
         .alert("고정은 2개까지 할 수 있어요", isPresented: $isPinLimitAlertPresented) {
             Button("확인", role: .cancel) {}
+                .accessibilityIdentifier(AccessibilityID.Principle.pinLimitAlertConfirm)
         } message: {
             Text("다른 원칙의 고정을 풀고 다시 시도해 주세요.")
         }
@@ -80,11 +83,12 @@ struct PrincipleView: View {
     private var compactList: some View {
         List {
             Section {
-                ForEach(principles) { principle in
+                ForEach(Array(principles.enumerated()), id: \.element.id) { index, principle in
                     Button { path.append(.detail(principle.name)) } label: {
                         PrincipleRowView(principle: principle, maxCount: principles.first?.count ?? 1, showsChevron: false)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier(AccessibilityID.Principle.currentItem(index + 1))
                     .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
                     .listRowBackground(Color.CANVAS)
                     .listRowSeparatorTint(Color.HAIRLINE)
@@ -94,12 +98,14 @@ struct PrincipleView: View {
                             Label("숨기기", systemImage: "eye.slash")
                         }
                         .tint(Color.TEXT_SECONDARY)
+                        .accessibilityIdentifier(AccessibilityID.Principle.currentItemHide(index + 1))
                         Button { togglePin(principle.name) } label: {
                             Label(principle.isPinned ? "고정 해제" : "고정", systemImage: principle.isPinned ? "pin.slash" : "pin")
                         }
                         .tint(Color.BRAND_PRIMARY)
+                        .accessibilityIdentifier(AccessibilityID.Principle.currentItemPin(index + 1))
                     }
-                    .contextMenu { rowMenu(principle) }
+                    .contextMenu { rowMenu(principle, index: index + 1) }
                 }
             } header: {
                 sectionLabel("지금의 원칙")
@@ -141,16 +147,19 @@ struct PrincipleView: View {
                     sectionLabel("지금의 원칙")
                         .padding(.horizontal, 30)
                         .frame(height: 88, alignment: .center)
-                    ForEach(principles) { principle in
+                    ForEach(Array(principles.enumerated()), id: \.element.id) { index, principle in
                         Divider().overlay(Color.HAIRLINE)
                         Button { path.append(.detail(principle.name)) } label: {
                             PrincipleRowView(principle: principle, maxCount: principles.first?.count ?? 1, showsChevron: true)
                                 .padding(.horizontal, 30)
                         }
                         .buttonStyle(.plain)
-                        .contextMenu { rowMenu(principle) }
+                        .accessibilityIdentifier(AccessibilityID.Principle.currentItem(index + 1))
+                        .contextMenu { rowMenu(principle, index: index + 1) }
                     }
                 }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier(AccessibilityID.Principle.current)
                 .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Color.SURFACE))
                 .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).stroke(Color.HAIRLINE, lineWidth: 1))
                 .frame(maxWidth: 1000)
@@ -166,6 +175,8 @@ struct PrincipleView: View {
             .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Color.SUNKEN.opacity(0.5)))
             HomeBubbleLegend()
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(AccessibilityID.Principle.bubbles)
     }
 
     // MARK: - Pieces
@@ -177,13 +188,15 @@ struct PrincipleView: View {
     }
 
     @ViewBuilder
-    private func rowMenu(_ principle: Principle) -> some View {
+    private func rowMenu(_ principle: Principle, index: Int) -> some View {
         Button { togglePin(principle.name) } label: {
             Label(principle.isPinned ? "고정 해제" : "고정", systemImage: principle.isPinned ? "pin.slash" : "pin")
         }
+        .accessibilityIdentifier(AccessibilityID.Principle.currentItemPin(index))
         Button { store.hide(principle.name) } label: {
             Label("숨기기", systemImage: "eye.slash")
         }
+        .accessibilityIdentifier(AccessibilityID.Principle.currentItemHide(index))
     }
 
     private func togglePin(_ name: String) {
@@ -198,11 +211,13 @@ struct PrincipleView: View {
                     Label("숨긴 원칙 보기(\(hiddenNames.count))", systemImage: "eye.slash")
                 }
                 .disabled(hiddenNames.isEmpty)
+                .accessibilityIdentifier(AccessibilityID.Principle.moreHidden)
             } label: {
                 Image(systemName: "ellipsis")
                     .foregroundStyle(Color.TEXT_PRIMARY)
             }
             .accessibilityLabel("더보기")
+            .accessibilityIdentifier(AccessibilityID.Principle.more)
         }
     }
 
@@ -360,6 +375,7 @@ private struct PrincipleProgressView: View {
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("원칙 분석까지 \(entryCount) / \(Principle.minimumEntries)")
+                .accessibilityIdentifier(AccessibilityID.Principle.emptyProgress)
             }
         }
         .padding(20)
@@ -368,6 +384,8 @@ private struct PrincipleProgressView: View {
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .stroke(Color.HAIRLINE, style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(AccessibilityID.Principle.empty)
     }
 }
 
@@ -382,7 +400,7 @@ private struct PrincipleHiddenListView: View {
     var body: some View {
         NavigationStack {
             List {
-                ForEach(names, id: \.self) { name in
+                ForEach(Array(names.enumerated()), id: \.element) { index, name in
                     HStack {
                         Text(store.preferences.displayName(for: name))
                             .font(.system(size: 17))
@@ -392,7 +410,10 @@ private struct PrincipleHiddenListView: View {
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(Color.BRAND_PRIMARY)
                             .buttonStyle(.plain)
+                            .accessibilityIdentifier(AccessibilityID.Principle.hiddenListItemUnhide(index + 1))
                     }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier(AccessibilityID.Principle.hiddenListItem(index + 1))
                 }
             }
             .overlay {
@@ -400,13 +421,17 @@ private struct PrincipleHiddenListView: View {
                     Text("숨긴 원칙이 없어요")
                         .font(.system(size: 15))
                         .foregroundStyle(Color.TEXT_SECONDARY)
+                        .accessibilityIdentifier(AccessibilityID.Principle.hiddenListEmpty)
                 }
             }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier(AccessibilityID.Principle.hiddenList)
             .navigationTitle("숨긴 원칙")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("완료") { dismiss() }
+                        .accessibilityIdentifier(AccessibilityID.Principle.hiddenListDone)
                 }
             }
         }
@@ -431,7 +456,10 @@ struct PrincipleUndoToast: View {
                 .font(.system(size: 15, weight: .bold))
                 .foregroundStyle(Color.TOAST_ACTION)
                 .buttonStyle(.plain)
+                .accessibilityIdentifier(AccessibilityID.Principle.undoToastUndo)
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(AccessibilityID.Principle.undoToast)
         .padding(.horizontal, 18)
         .frame(height: 52)
         .background(Capsule().fill(Color.TOAST_BACKGROUND))

@@ -12,6 +12,7 @@ struct JournalMonthEmptyView: View {
         Text("이 달의 기록이 없어요")
             .font(.system(size: 15))
             .foregroundStyle(Color.TEXT_SECONDARY)
+            .accessibilityIdentifier(AccessibilityID.Journal.calendarMonthEmpty)
             .frame(maxWidth: .infinity)
             .padding(.top, 8)
     }
@@ -34,6 +35,7 @@ struct JournalEmptyStateView: View {
                 .font(.system(size: 22, weight: .bold))
                 .foregroundStyle(Color.TEXT_PRIMARY)
                 .padding(.top, 12)
+                .accessibilityIdentifier(AccessibilityID.Journal.emptyTitle)
 
             Text("첫 일기를 쓰면 여기에\n날짜별로 차곡차곡 모여요.")
                 .font(.system(size: 15))
@@ -57,6 +59,7 @@ struct JournalEmptyStateView: View {
                 .background(Capsule().fill(Color.BRAND_PRIMARY))
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier(AccessibilityID.Journal.emptyWrite)
             .padding(.top, 16)
 
             Spacer()
@@ -64,6 +67,8 @@ struct JournalEmptyStateView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 24)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(AccessibilityID.Journal.empty)
     }
 }
 
@@ -75,11 +80,13 @@ struct JournalDayEmptyView: View {
             Text("이 날의 기록이 없어요")
                 .font(.system(size: 15))
                 .foregroundStyle(Color.TEXT_SECONDARY)
+                .accessibilityIdentifier(AccessibilityID.Journal.calendarDayEmpty)
             Button("이 날짜로 쓰기", action: onWrite)
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Color.BRAND_PRIMARY)
                 .buttonStyle(.plain)
                 .frame(minHeight: 44)
+                .accessibilityIdentifier(AccessibilityID.Journal.calendarDayEmptyWrite)
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 8)

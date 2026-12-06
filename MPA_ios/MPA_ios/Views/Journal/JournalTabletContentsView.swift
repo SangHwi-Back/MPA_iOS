@@ -95,9 +95,10 @@ struct JournalTabletContents: View {
                     Text("\(JournalDateText.yearMonth(section.month)) · \(section.entries.count)편")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(Color.TEXT_SECONDARY)
+                        .accessibilityIdentifier(AccessibilityID.Journal.listMonth(section.month))
 
                     LazyVGrid(columns: columns, spacing: 14) {
-                        ForEach(section.entries) { entry in
+                        ForEach(Array(section.entries.enumerated()), id: \.element.id) { index, entry in
                             JournalEntryRow(
                                 entry: entry,
                                 keywordStages: keywordStages,
@@ -116,6 +117,7 @@ struct JournalTabletContents: View {
                             .contextMenu {
                                 JournalContentsEntryMenu(viewModel: viewModel, entry: entry)
                             }
+                            .accessibilityIdentifier(AccessibilityID.Journal.listItem(section.month, index + 1))
                         }
                     }
                 }
@@ -134,6 +136,7 @@ struct JournalContentsTabletHeader: View {
             Text("기록")
                 .font(.system(size: 34, weight: .bold))
                 .foregroundStyle(Color.TEXT_PRIMARY)
+                .accessibilityIdentifier(AccessibilityID.Journal.title)
             Spacer()
             Button {
                 onOpenEditor(viewModel.today)
@@ -150,6 +153,7 @@ struct JournalContentsTabletHeader: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("새 일기")
+            .accessibilityIdentifier(AccessibilityID.Journal.newJournalButton)
         }
         .padding(.top, 16)
     }
@@ -168,14 +172,17 @@ struct JournalContentsEntryMenu: View {
         } label: {
             Label("편집", systemImage: "pencil")
         }
+        .accessibilityIdentifier(AccessibilityID.Journal.entryMenuEdit)
         ShareLink(item: "\(entry.displayTitle)\n\n\(entry.body)") {
             Label("공유", systemImage: "square.and.arrow.up")
         }
+        .accessibilityIdentifier(AccessibilityID.Journal.entryMenuShare)
         Button(role: .destructive) {
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
             viewModel.delete(entry)
         } label: {
             Label("삭제", systemImage: "trash")
         }
+        .accessibilityIdentifier(AccessibilityID.Journal.entryMenuDelete)
     }
 }

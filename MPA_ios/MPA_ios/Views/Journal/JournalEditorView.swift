@@ -346,8 +346,10 @@ struct JournalEditorView: View {
         HStack(spacing: 20) {
             Image(systemName: "photo")
                 .foregroundStyle(Color.TEXT_SECONDARY)
+                .accessibilityIdentifier(AccessibilityID.Editor.toolbarPhoto)
             Image(systemName: "mic")
                 .foregroundStyle(Color.TEXT_SECONDARY)
+                .accessibilityIdentifier(AccessibilityID.Editor.toolbarMic)
             HStack(spacing: 4) {
                 Image(systemName: "sparkles")
                     .font(.system(size: 12))
@@ -358,6 +360,8 @@ struct JournalEditorView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .background(Capsule().fill(Color.BRAND_CONTAINER))
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier(AccessibilityID.Editor.toolbarPrompt)
             Spacer()
         }
         .padding(.horizontal, 16)

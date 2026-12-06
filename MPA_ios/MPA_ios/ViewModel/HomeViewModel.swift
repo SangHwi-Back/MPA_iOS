@@ -1,6 +1,4 @@
 //
-//  [NO AC] Spec: specs/home/SCREEN_SPEC.md
-//
 //  HomeViewModel.swift
 //  MPA_ios
 //
@@ -17,9 +15,9 @@ final class HomeViewModel {
     static let relatedCount = 3
     static let maxAdviceSources = 3
     static let maxFailures = 3
-
+    
     // MARK: Inputs
-
+    
     /// Clock for the greeting, the date line, and "today". Fixed in previews.
     var now: Date
     /// Every stored journal. Read from the repository, so the screen follows adds and deletes on its own.
@@ -33,13 +31,13 @@ final class HomeViewModel {
             return nil
         case .available(let engine), .keyError(let engine):
             return engine.isOnDevice
-                ? "모든 분석은 이 기기 안에서 이루어져요"
-                : "요약·키워드만 \(engine == .openAIAPIKey ? "OpenAI" : "Gemini")(내 키)로 전송돼요"
+            ? "모든 분석은 이 기기 안에서 이루어져요"
+            : "요약·키워드만 \(engine == .openAIAPIKey ? "OpenAI" : "Gemini")(내 키)로 전송돼요"
         }
     }
-
+    
     // MARK: AI cards
-
+    
     private(set) var advicePhase: HomeAIPhase
     /// Why the last AI call on 오늘 failed (3.12). A call result: never saved,
     /// cleared by a success or a connection change. The last result wins when calls overlap.
@@ -51,10 +49,10 @@ final class HomeViewModel {
     private(set) var revealsAdviceByWord = false
     var isSummaryExpanded = false
     var isAlertPresented = false
-
+    
     /// Week strip paging (0 = this week, -1 = last week …). Swiping right goes back.
     var weekOffset = 0
-
+    
     private var adviceFailures = 0
     private var summaryFailures = 0
     /// Entry ids the AI cards were last written for. See `invalidateIfEntriesChanged()`.
@@ -62,7 +60,7 @@ final class HomeViewModel {
     @ObservationIgnored private let repository: any JournalRepository
     private let generator: any HomeAIGenerating
     let calendar: Calendar
-
+    
     init(
         repository: any JournalRepository,
         aiStatus: HomeAIStatus = .available(.appleIntelligence),
@@ -93,90 +91,92 @@ final class HomeViewModel {
         self.isAlertPresented = isAlertPresented
         self.chatFailure = chatFailure
     }
-
+    
     // MARK: - Derived state
-
+    
     /// What the warning button shows (3.12): a failed call first, then a rejected key. Nil for none or no AI.
     var warningReason: AIChatError? {
         if let chatFailure { return chatFailure }
         if case .keyError = aiStatus { return .invalidKey }
         return nil
     }
-
+    
     var showsWarning: Bool { warningReason != nil || aiStatus.showsUnavailableWarning }
-
+    
     var isKeyError: Bool {
         if case .keyError = aiStatus { return true }
         return false
     }
-
+    
     var today: Date { calendar.startOfDay(for: now) }
-
-    var layout: HomeLayout { Self.layout(entryCount: entries.count, isAIAvailable: aiStatus.isAvailable) }
-
+    
+    var layout: HomeLayout {
+        Self.layout(entryCount: entries.count, isAIAvailable: aiStatus.isAvailable)
+    }
+    
     var greeting: String {
         Self.greeting(hour: calendar.component(.hour, from: now), isFirstRun: entries.isEmpty)
     }
-
+    
     var dateLine: String { Self.dateLine(now) }
-
+    
     /// The latest entry written for today, if any.
     var todayEntry: Journal? {
         entries
             .filter { calendar.isDate($0.day, inSameDayAs: today) }
             .max { $0.createdAt < $1.createdAt }
     }
-
+    
     /// Entries grouped by month. Each key is the first day of that month at 00:00.
     var entriesByMonth: [Date: [Journal]] {
         Dictionary(grouping: entries) { entry in
             calendar.dateInterval(of: .month, for: entry.day)?.start ?? calendar.startOfDay(for: entry.day)
         }
     }
-
+    
     var weekDays: [HomeWeekDay] {
         Self.weekDays(containing: today, offset: weekOffset, entries: entries, calendar: calendar)
     }
-
-    var recentEntries: [Journal] { Array(Self.newestFirst(entries).prefix(Self.recentCount)) }
-
+    
+    var recentEntries: [Journal] { Self.newestFirst(Array(entries.prefix(Self.recentCount))) }
+    
     var thisWeekEntries: [Journal] {
         guard let week = calendar.dateInterval(of: .weekOfYear, for: today) else { return [] }
         return entries.filter { week.contains($0.day) }
     }
-
+    
     /// 3.11: hidden with no entries this week or fewer than 3 entries overall.
     var showsWeeklySummary: Bool {
         aiStatus.isAvailable && entries.count >= Self.principleThreshold && !thisWeekEntries.isEmpty
     }
-
+    
     /// "10월 26일–30일 · 일기 4개".
     var weeklyRangeLine: String {
         let days = thisWeekEntries.map(\.day)
         guard let first = days.min(), let last = days.max() else { return "" }
         return Self.rangeText(from: first, to: last, calendar: calendar) + " · 일기 \(thisWeekEntries.count)개"
     }
-
+    
     /// Entries a text was based on, oldest first (3.4).
     func sources(of text: AIText) -> [Journal] {
         text.sourceJournalIDs
             .compactMap { id in entries.first { $0.id == id } }
             .sorted { $0.day < $1.day }
     }
-
+    
     /// The entries the next advice is based on: newest 1–3, so 1–2 entries give that many chips.
     var adviceSourceIDs: [UUID] {
         Self.newestFirst(entries).prefix(Self.maxAdviceSources).map(\.id)
     }
-
+    
     /// 3.3 / Part B 7: the local check runs on the entries the advice would read.
     var isSensitive: Bool {
         Self.newestFirst(entries).prefix(Self.maxAdviceSources)
             .contains { JournalSensitiveContent.isSensitive($0.title + " " + $0.body) }
     }
-
+    
     // MARK: - Loading
-
+    
     /// Starts every AI card the current layout shows that has nothing yet.
     /// Call again whenever the entries change (the view runs it in `.task(id:)` keyed on the entry ids).
     func load() async {
@@ -187,22 +187,22 @@ final class HomeViewModel {
         async let summary: Void = loadSummaryIfNeeded()
         _ = await (advice, prompt, summary)
     }
-
+    
     private func loadAdviceIfNeeded() async {
         guard advicePhase == .idle else { return }
         await generateAdvice()
     }
-
+    
     private func loadPromptIfNeeded() async {
         guard todayEntry == nil, promptPhase == .idle else { return }
         await nextPrompt()
     }
-
+    
     private func loadSummaryIfNeeded() async {
         guard showsWeeklySummary, summaryPhase == .idle else { return }
         await generateSummary()
     }
-
+    
     func generateAdvice() async {
         // The help card and the key error card replace the advice, so nothing is asked for (3.3, Part B).
         guard !isSensitive, !isKeyError, let engine = aiStatus.engine else { return }
@@ -223,12 +223,18 @@ final class HomeViewModel {
             advicePhase = adviceFailures >= Self.maxFailures ? .resting : .failed
         }
     }
-
+    
+    func setAIStatus(_ aiStatus: HomeAIStatus) {
+        if self.aiStatus != aiStatus {
+            resetAI()
+        }
+    }
+    
     /// ↻: back to the loading state, then a new advice (3.5).
     func regenerateAdvice() async {
         await generateAdvice()
     }
-
+    
     /// Fills the chosen thumb; tapping it again clears it (Part B 3).
     func toggleFeedback(_ feedback: AIFeedback) {
         guard case .loaded(var text) = advicePhase else { return }
@@ -236,7 +242,7 @@ final class HomeViewModel {
         revealsAdviceByWord = false
         advicePhase = .loaded(text)
     }
-
+    
     /// "다른 질문": only the question is regenerated (3.6).
     func nextPrompt() async {
         guard let engine = aiStatus.engine else { return }
@@ -251,7 +257,7 @@ final class HomeViewModel {
             promptPhase = writingPrompt == nil ? .failed : promptPhase
         }
     }
-
+    
     func generateSummary() async {
         guard !isKeyError, let engine = aiStatus.engine else { return }
         summaryPhase = .loading
@@ -266,13 +272,13 @@ final class HomeViewModel {
             summaryPhase = summaryFailures >= Self.maxFailures ? .resting : .failed
         }
     }
-
+    
     /// The device AI and unexpected errors count as a plain failure (3.12). A cancelled call says nothing.
     private func recordFailure(_ error: Error) {
         if error is CancellationError { return }
         chatFailure = error as? AIChatError ?? .failed
     }
-
+    
     private func resetAI() {
         chatFailure = nil
         advicePhase = .idle
@@ -282,7 +288,7 @@ final class HomeViewModel {
         adviceFailures = 0
         summaryFailures = 0
     }
-
+    
     /// New or deleted entries change the sources and the progress state, so the advice is written again.
     private func invalidateIfEntriesChanged() {
         let ids = entries.map(\.id)
@@ -291,15 +297,15 @@ final class HomeViewModel {
         if case .loaded = advicePhase { advicePhase = .idle }
         if case .loaded = summaryPhase { summaryPhase = .idle }
     }
-
+    
     // MARK: - Pure helpers
-
+    
     static func layout(entryCount: Int, isAIAvailable: Bool) -> HomeLayout {
         if entryCount == 0 { return .firstRun }
         if !isAIAvailable { return .diary }
         return entryCount < principleThreshold ? .early : .full
     }
-
+    
     /// 아침 5–11시 / 오후 12–17시 / 저녁 18–21시 / 밤. First run always says "반가워요".
     static func greeting(hour: Int, isFirstRun: Bool) -> String {
         if isFirstRun { return "반가워요" }
@@ -310,7 +316,7 @@ final class HomeViewModel {
         default: return "편안한 밤이에요"
         }
     }
-
+    
     /// "10월 30일 금요일" (follows the locale).
     static func dateLine(_ date: Date, locale: Locale = Locale(identifier: "ko_KR")) -> String {
         let formatter = DateFormatter()
@@ -318,7 +324,7 @@ final class HomeViewModel {
         formatter.setLocalizedDateFormatFromTemplate("MMMMdEEEE")
         return formatter.string(from: date)
     }
-
+    
     /// "10월 20일" for source chips.
     static func chipDate(_ date: Date) -> String {
         let formatter = DateFormatter()
@@ -326,7 +332,7 @@ final class HomeViewModel {
         formatter.dateFormat = "M월 d일"
         return formatter.string(from: date)
     }
-
+    
     /// "오전 8:12".
     static func timeText(_ date: Date) -> String {
         let formatter = DateFormatter()
@@ -334,7 +340,7 @@ final class HomeViewModel {
         formatter.dateFormat = "a h:mm"
         return formatter.string(from: date)
     }
-
+    
     /// "10월 26일–30일", or "10월 30일–11월 1일" across months.
     static func rangeText(from start: Date, to end: Date, calendar: Calendar = .current) -> String {
         let startText = chipDate(start)
@@ -343,11 +349,11 @@ final class HomeViewModel {
         let endText = sameMonth ? "\(calendar.component(.day, from: end))일" : chipDate(end)
         return "\(startText)–\(endText)"
     }
-
+    
     static func newestFirst(_ entries: [Journal]) -> [Journal] {
         entries.sorted { $0.day == $1.day ? $0.createdAt > $1.createdAt : $0.day > $1.day }
     }
-
+    
     /// Monday-first week containing `today`, shifted by `offset` weeks.
     static func weekDays(containing today: Date, offset: Int, entries: [Journal], calendar: Calendar = .current) -> [HomeWeekDay] {
         var mondayCalendar = calendar
@@ -355,7 +361,7 @@ final class HomeViewModel {
         guard
             let shifted = mondayCalendar.date(byAdding: .weekOfYear, value: offset, to: today),
             let week = mondayCalendar.dateInterval(of: .weekOfYear, for: shifted)
-        else { return [] }
+                else { return [] }
         let entryDays = Set(entries.map { calendar.startOfDay(for: $0.day) })
         return (0..<7).compactMap { index in
             guard let date = mondayCalendar.date(byAdding: .day, value: index, to: week.start) else { return nil }

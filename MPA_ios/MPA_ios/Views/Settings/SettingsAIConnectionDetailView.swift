@@ -636,22 +636,30 @@ struct SettingsAIConsentSheet: View {
                     .foregroundStyle(Color.TEXT_PRIMARY)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier(AccessibilityID.AIConsentSheet.title)
 
                 Text("AI 분석을 위해 일기 내용이 선택한 제공자(\(provider.companyName)) 서버로 전송됩니다. 요금과 데이터 처리는 입력한 키의 계정 정책을 따릅니다.")
                     .font(.system(size: 15))
                     .lineSpacing(5)
                     .foregroundStyle(Color.TEXT_PRIMARY)
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier(AccessibilityID.AIConsentSheet.message)
 
                 VStack(alignment: .leading, spacing: 12) {
                     ConsentRow(isSent: true, text: "가능하면 기기에서 줄인 **요약·키워드**만 보내요")
+                        .accessibilityIdentifier(AccessibilityID.AIConsentSheet.scopeItem(1))
                     ConsentRow(isSent: true, text: "조언에 꼭 필요할 때만 본문 일부를 보내요")
+                        .accessibilityIdentifier(AccessibilityID.AIConsentSheet.scopeItem(2))
                     ConsentRow(isSent: false, text: "사진과 사진 캡션은 보내지 않아요")
+                        .accessibilityIdentifier(AccessibilityID.AIConsentSheet.scopeItem(3))
                     ConsentRow(isSent: false, text: "개발자 서버는 거치지 않아요")
+                        .accessibilityIdentifier(AccessibilityID.AIConsentSheet.scopeItem(4))
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color.SURFACE, in: .rect(cornerRadius: 20))
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier(AccessibilityID.AIConsentSheet.scope)
                 .padding(.top, 8)
 
                 Text("동의는 설정 › AI 연결의 ‘연결 해제’로 언제든 철회할 수 있어요.")
@@ -660,6 +668,7 @@ struct SettingsAIConsentSheet: View {
                     .foregroundStyle(Color.TEXT_SECONDARY)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 4)
+                    .accessibilityIdentifier(AccessibilityID.AIConsentSheet.withdrawNote)
             }
             .padding(.horizontal, 22)
             .padding(.top, 32)
@@ -675,6 +684,7 @@ struct SettingsAIConsentSheet: View {
                         .background(Color.BRAND_PRIMARY, in: .capsule)
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier(AccessibilityID.AIConsentSheet.agree)
 
                 Button(action: onCancel) {
                     Text("취소")
@@ -683,11 +693,14 @@ struct SettingsAIConsentSheet: View {
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier(AccessibilityID.AIConsentSheet.cancel)
             }
             .padding(.horizontal, 22)
             .padding(.bottom, 8)
         }
         .background(Color.CANVAS.ignoresSafeArea())
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(AccessibilityID.AIConsentSheet.screen)
     }
 }
 
@@ -707,5 +720,6 @@ private struct ConsentRow: View {
                 .foregroundStyle(Color.TEXT_PRIMARY)
                 .fixedSize(horizontal: false, vertical: true)
         }
+        .accessibilityElement(children: .combine)
     }
 }

@@ -35,10 +35,13 @@ struct JournalModeToggle: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(mode == option ? .isSelected : [])
+                .accessibilityIdentifier(option == .list ? AccessibilityID.Journal.modeToggleList : AccessibilityID.Journal.modeToggleCalendar)
             }
         }
         .padding(2)
         .frame(height: height)
         .background(Capsule().fill(Color.SUNKEN))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(AccessibilityID.Journal.modeToggle)
     }
 }

@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -51,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.mpa_android.R
 import com.example.mpa_android.model.*
+import com.example.mpa_android.ui.TestTags
 import com.example.mpa_android.ui.theme.MPAColor
 import com.example.mpa_android.ui.theme.MPA_AndroidTheme
 import com.example.mpa_android.viewmodel.JournalViewMode
@@ -213,6 +215,7 @@ private fun JournalContent(
     }
 
     Box(modifier = Modifier
+        .testTag(TestTags.Journal.SCREEN)
         .fillMaxSize()
         .background(MPAColor.CANVAS.color())) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -223,7 +226,7 @@ private fun JournalContent(
             )
 
             if (isEmpty) {
-                JournalEmptyState(modifier = Modifier.weight(1f))
+                JournalEmptyState(modifier = Modifier.testTag(TestTags.Journal.EMPTY).weight(1f))
             } else {
                 JournalBody(
                     journals = journals,
@@ -266,6 +269,7 @@ private fun JournalContent(
                 expanded = isEmpty || (viewMode == JournalViewMode.LIST && !isListScrolled),
                 isEmphasized = isEmpty,
                 onClick = { actions.onWrite(today) },
+                modifier = Modifier.testTag(if (isEmpty) TestTags.Journal.EMPTY_WRITE else TestTags.Journal.NEW_JOURNAL_BUTTON),
             )
             SnackbarHost(
                 hostState = snackbarHostState,
@@ -275,11 +279,13 @@ private fun JournalContent(
             ) { data ->
                 // Not Snackbar(snackbarData): that overload adds its own 12dp margin on top of the 16dp above.
                 Snackbar(
+                    modifier = Modifier.testTag(TestTags.Journal.UNDO_TOAST),
                     shape = RoundedCornerShape(8.dp),
                     action = data.visuals.actionLabel?.let { label ->
                         {
                             TextButton(
                                 onClick = { data.performAction() },
+                                modifier = Modifier.testTag(TestTags.Journal.UNDO_TOAST_UNDO),
                                 colors = ButtonDefaults.textButtonColors(contentColor = SnackbarDefaults.actionColor),
                             ) { Text(label) }
                         }
@@ -300,6 +306,7 @@ private fun JournalSearchBar(enabled: Boolean, isScrolled: Boolean, onClick: () 
     ) {
         Row(
             modifier = Modifier
+                .testTag(TestTags.Journal.SEARCH)
                 .fillMaxWidth()
                 .height(56.dp)
                 .alpha(if (enabled) 1f else 0.6f)
@@ -331,6 +338,7 @@ private fun JournalSearchScreen(
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
     Column(modifier = Modifier
+        .testTag(TestTags.Journal.SCREEN)
         .fillMaxSize()
         .background(MPAColor.CONTAINER.color())) {
         Row(
@@ -340,13 +348,14 @@ private fun JournalSearchScreen(
                 .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onClose) {
+            IconButton(onClick = onClose, modifier = Modifier.testTag(TestTags.Journal.SEARCH_CANCEL)) {
                 JournalIcon(R.drawable.ic_arrow_back, "뒤로", textColor)
             }
             BasicTextField(
                 value = query,
                 onValueChange = onQueryChange,
                 modifier = Modifier
+                    .testTag(TestTags.Journal.SEARCH_FIELD)
                     .weight(1f)
                     .padding(start = 8.dp)
                     .focusRequester(focusRequester),
@@ -357,7 +366,7 @@ private fun JournalSearchScreen(
                 keyboardActions = KeyboardActions(onSearch = { onSubmit(query) }),
             )
             if (query.isNotEmpty()) {
-                IconButton(onClick = { onQueryChange("") }) {
+                IconButton(onClick = { onQueryChange("") }, modifier = Modifier.testTag(TestTags.Journal.SEARCH_CLEAR)) {
                     JournalIcon(R.drawable.ic_close, "지우기", textColor)
                 }
             }
@@ -432,12 +441,14 @@ private fun JournalModeToggle(
     modifier: Modifier = Modifier,
 ) {
     val modes = listOf(JournalViewMode.LIST to "리스트", JournalViewMode.CALENDAR to "캘린더")
-    SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth()) {
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.testTag(TestTags.Journal.MODE_TOGGLE).then(modifier).fillMaxWidth()) {
         modes.forEachIndexed { index, (mode, label) ->
             SegmentedButton(
                 selected = selected == mode,
                 onClick = { onSelect(mode) },
-                modifier = Modifier.height(42.dp),
+                modifier = Modifier
+                    .testTag(if (mode == JournalViewMode.LIST) TestTags.Journal.MODE_TOGGLE_LIST else TestTags.Journal.MODE_TOGGLE_CALENDAR)
+                    .height(42.dp),
                 shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size),
                 colors = SegmentedButtonDefaults.colors(
                     activeContainerColor = MPAColor.BRAND_CONTAINER.color(),
@@ -463,10 +474,10 @@ internal fun LazyListScope.journalListItems(
     val sections = journals.groupBy { YearMonth.from(it.day) }.toSortedMap(compareByDescending { it })
     sections.forEach { (month, entries) ->
         stickyHeader(key = month.toString()) {
-            JournalMonthHeader(month = month, count = entries.size)
+            JournalMonthHeader(month = month, count = entries.size, modifier = Modifier.testTag(TestTags.Journal.listMonth(month)))
         }
-        items(entries.sortedByDescending { it.day }, key = { it.id.toString() }) { entry ->
-            Column(Modifier.animateItem()) {
+        itemsIndexed(entries.sortedByDescending { it.day }, key = { _, it -> it.id.toString() }) { index, entry ->
+            Column(Modifier.testTag(TestTags.Journal.listItem(month, index + 1)).animateItem()) {
                 // Without this, a row restored by undo gets its saved "dismissed" state back and is deleted again.
                 CompositionLocalProvider(LocalSaveableStateRegistry provides null) {
                     JournalSwipeRow(entry = entry, keywordStages = keywordStages, actions = actions)
@@ -478,8 +489,8 @@ internal fun LazyListScope.journalListItems(
 }
 
 @Composable
-private fun JournalMonthHeader(month: YearMonth, count: Int) {
-    Column(modifier = Modifier
+private fun JournalMonthHeader(month: YearMonth, count: Int, modifier: Modifier = Modifier) {
+    Column(modifier = modifier
         .fillMaxWidth()
         .background(MPAColor.CANVAS.color())) {
         Row(
@@ -584,6 +595,7 @@ private fun JournalEntryMenu(
     ) {
         DropdownMenuItem(
             text = { Text("편집") },
+            modifier = Modifier.testTag(TestTags.Journal.ENTRY_MENU_EDIT),
             onClick = {
                 onDismiss()
                 actions.onEditEntry(entry)
@@ -591,6 +603,7 @@ private fun JournalEntryMenu(
         )
         DropdownMenuItem(
             text = { Text("공유") },
+            modifier = Modifier.testTag(TestTags.Journal.ENTRY_MENU_SHARE),
             onClick = {
                 onDismiss()
                 val send = Intent(Intent.ACTION_SEND)
@@ -601,6 +614,7 @@ private fun JournalEntryMenu(
         )
         DropdownMenuItem(
             text = { Text("삭제", color = MPAColor.DANGER.color()) },
+            modifier = Modifier.testTag(TestTags.Journal.ENTRY_MENU_DELETE),
             onClick = {
                 onDismiss()
                 actions.onDelete(entry)
@@ -815,8 +829,8 @@ private fun JournalSearchContent(
         when {
             query.isEmpty() -> {
                 if (recentSearches.isNotEmpty()) item { JournalSearchLabel("최근 검색") }
-                items(recentSearches, key = { it }) { recent ->
-                    JournalRecentSearchRow(recent, onSelect = onSelectRecent, onRemove = actions.onRemoveRecentSearch)
+                itemsIndexed(recentSearches, key = { _, it -> it }) { index, recent ->
+                    JournalRecentSearchRow(recent, index + 1, onSelect = onSelectRecent, onRemove = actions.onRemoveRecentSearch)
                 }
             }
             appliedQuery.isEmpty() -> Unit
@@ -825,15 +839,16 @@ private fun JournalSearchContent(
             }
             else -> {
                 if (suggestions.isNotEmpty()) item { JournalSearchLabel("키워드") }
-                items(suggestions, key = { it.key }) { (name, count) ->
+                itemsIndexed(suggestions, key = { _, it -> it.key }) { index, (name, count) ->
                     JournalKeywordSuggestionRow(
                         name = name,
                         count = count,
                         stage = keywordStages[name] ?: 0,
                         onClick = { actions.onOpenKeyword(name) },
+                        modifier = Modifier.testTag(TestTags.Journal.searchKeyword(index + 1)),
                     )
                 }
-                if (results.isNotEmpty()) item { JournalSearchLabel("제목·본문 ${results.size}편") }
+                if (results.isNotEmpty()) item { JournalSearchLabel("제목·본문 ${results.size}편", Modifier.testTag(TestTags.Journal.SEARCH_RESULTS_HEADER)) }
                 results.forEachIndexed { index, entry ->
                     item(key = entry.id.toString()) {
                         if (index > 0) HorizontalDivider(color = MPAColor.HAIRLINE.color())
@@ -841,6 +856,7 @@ private fun JournalSearchContent(
                             entry = entry,
                             keywordStages = keywordStages,
                             modifier = Modifier
+                                .testTag(TestTags.Journal.searchResult(index + 1))
                                 .clickable { actions.onOpenEntry(entry) }
                                 .padding(horizontal = 20.dp, vertical = 12.dp),
                             caption = DateCaption.MONTH,
@@ -855,10 +871,10 @@ private fun JournalSearchContent(
 }
 
 @Composable
-private fun JournalSearchLabel(text: String) {
+private fun JournalSearchLabel(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
-        modifier = Modifier.padding(start = 20.dp, top = 8.dp, bottom = 8.dp),
+        modifier = modifier.padding(start = 20.dp, top = 8.dp, bottom = 8.dp),
         fontSize = 13.sp,
         fontWeight = FontWeight.SemiBold,
         color = MPAColor.TEXT_SECONDARY.color(),
@@ -866,9 +882,10 @@ private fun JournalSearchLabel(text: String) {
 }
 
 @Composable
-private fun JournalRecentSearchRow(query: String, onSelect: (String) -> Unit, onRemove: (String) -> Unit) {
+private fun JournalRecentSearchRow(query: String, index: Int, onSelect: (String) -> Unit, onRemove: (String) -> Unit) {
     Row(
         modifier = Modifier
+            .testTag(TestTags.Journal.searchRecent(index))
             .fillMaxWidth()
             .clickable { onSelect(query) }
             .padding(start = 20.dp, end = 8.dp)
@@ -878,16 +895,16 @@ private fun JournalRecentSearchRow(query: String, onSelect: (String) -> Unit, on
     ) {
         JournalIcon(R.drawable.ic_schedule, null, MPAColor.TEXT_SECONDARY.color(), Modifier.size(20.dp))
         Text(query, modifier = Modifier.weight(1f), fontSize = 16.sp, color = MPAColor.TEXT_PRIMARY.color())
-        IconButton(onClick = { onRemove(query) }) {
+        IconButton(onClick = { onRemove(query) }, modifier = Modifier.testTag(TestTags.Journal.searchRecentRemove(index))) {
             JournalIcon(R.drawable.ic_close, "$query 삭제", MPAColor.TEXT_SECONDARY.color(), Modifier.size(18.dp))
         }
     }
 }
 
 @Composable
-private fun JournalKeywordSuggestionRow(name: String, count: Int, stage: Int, onClick: () -> Unit) {
+private fun JournalKeywordSuggestionRow(name: String, count: Int, stage: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .padding(horizontal = 20.dp)
@@ -919,6 +936,7 @@ private fun JournalKeywordSuggestionRow(name: String, count: Int, stage: Int, on
 private fun JournalNoResults(query: String) {
     Column(
         modifier = Modifier
+            .testTag(TestTags.Journal.SEARCH_NO_RESULTS)
             .fillMaxWidth()
             .padding(top = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -954,7 +972,7 @@ private fun JournalCalendar(
         if (target in earliestMonth..latestMonth) onShowMonth(target)
     }
 
-    Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+    Column(modifier = Modifier.testTag(TestTags.Journal.CALENDAR).padding(horizontal = 20.dp)) {
         JournalMonthBar(
             month = displayedMonth,
             isPickingMonth = isPickingMonth,
@@ -992,20 +1010,22 @@ private fun JournalCalendar(
         Spacer(Modifier.height(14.dp))
 
         if (monthEntries == 0) {
-            JournalCalendarMessage("이 달의 기록이 없어요")
+            JournalCalendarMessage("이 달의 기록이 없어요", Modifier.testTag(TestTags.Journal.CALENDAR_MONTH_EMPTY))
         } else {
             Text(
                 text = selectedDate.selectedDayLabel(),
+                modifier = Modifier.testTag(TestTags.Journal.CALENDAR_SELECTED_HEADER),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = MPAColor.TEXT_SECONDARY.color(),
             )
             Spacer(Modifier.height(12.dp))
             if (selectedEntries.isEmpty()) {
-                JournalCalendarMessage("이 날의 기록이 없어요")
+                JournalCalendarMessage("이 날의 기록이 없어요", Modifier.testTag(TestTags.Journal.CALENDAR_DAY_EMPTY))
                 Text(
                     text = "이 날짜로 쓰기",
                     modifier = Modifier
+                        .testTag(TestTags.Journal.CALENDAR_DAY_EMPTY_WRITE)
                         .align(Alignment.CenterHorizontally)
                         .clickable { actions.onWrite(selectedDate) }
                         .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -1014,11 +1034,12 @@ private fun JournalCalendar(
                     color = MPAColor.BRAND_PRIMARY.color(),
                 )
             } else {
-                selectedEntries.forEach { entry ->
+                selectedEntries.forEachIndexed { index, entry ->
                     JournalEntryRow(
                         entry = entry,
                         keywordStages = keywordStages,
                         modifier = Modifier
+                            .testTag(TestTags.Journal.calendarEntry(index + 1))
                             .clickable { actions.onOpenEntry(entry) }
                             .padding(bottom = 12.dp),
                     )
@@ -1029,10 +1050,10 @@ private fun JournalCalendar(
 }
 
 @Composable
-private fun JournalCalendarMessage(text: String) {
+private fun JournalCalendarMessage(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(top = 8.dp),
         fontSize = 15.sp,
@@ -1053,6 +1074,7 @@ private fun JournalMonthBar(
     Row(modifier = Modifier.height(39.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(
             modifier = Modifier
+                .testTag(TestTags.Journal.CALENDAR_MONTH)
                 .weight(1f)
                 .fillMaxHeight()
                 .clickable(onClick = onToggleMonthPicker),
@@ -1072,14 +1094,14 @@ private fun JournalMonthBar(
                 modifier = Modifier.size(20.dp),
             )
         }
-        JournalMonthArrow(R.drawable.ic_chevron_left, "이전 달", canGoPrevious) { onMove(-1) }
-        JournalMonthArrow(R.drawable.ic_chevron_right, "다음 달", canGoNext) { onMove(1) }
+        JournalMonthArrow(R.drawable.ic_chevron_left, "이전 달", canGoPrevious, Modifier.testTag(TestTags.Journal.CALENDAR_PREV)) { onMove(-1) }
+        JournalMonthArrow(R.drawable.ic_chevron_right, "다음 달", canGoNext, Modifier.testTag(TestTags.Journal.CALENDAR_NEXT)) { onMove(1) }
     }
 }
 
 @Composable
-private fun JournalMonthArrow(resource: Int, description: String, enabled: Boolean, onClick: () -> Unit) {
-    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.requiredSize(48.dp)) {
+private fun JournalMonthArrow(resource: Int, description: String, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    IconButton(onClick = onClick, enabled = enabled, modifier = modifier.requiredSize(48.dp)) {
         JournalIcon(resource, description, if (enabled) MPAColor.TEXT_PRIMARY.color() else DISABLED_ARROW)
     }
 }
@@ -1092,9 +1114,9 @@ private fun JournalYearMonthGrid(
     onSelect: (YearMonth) -> Unit,
 ) {
     var year by remember { mutableStateOf(displayedMonth.year) }
-    Column {
+    Column(modifier = Modifier.testTag(TestTags.Journal.CALENDAR_MONTH_PICKER)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            JournalMonthArrow(R.drawable.ic_chevron_left, "이전 해", year > earliestMonth.year) { year -= 1 }
+            JournalMonthArrow(R.drawable.ic_chevron_left, "이전 해", year > earliestMonth.year, Modifier.testTag(TestTags.Journal.CALENDAR_MONTH_PICKER_PREV_YEAR)) { year -= 1 }
             Text(
                 text = "${year}년",
                 modifier = Modifier.weight(1f),
@@ -1103,7 +1125,7 @@ private fun JournalYearMonthGrid(
                 fontWeight = FontWeight.Bold,
                 color = MPAColor.TEXT_PRIMARY.color(),
             )
-            JournalMonthArrow(R.drawable.ic_chevron_right, "다음 해", year < latestMonth.year) { year += 1 }
+            JournalMonthArrow(R.drawable.ic_chevron_right, "다음 해", year < latestMonth.year, Modifier.testTag(TestTags.Journal.CALENDAR_MONTH_PICKER_NEXT_YEAR)) { year += 1 }
         }
         (1..12).chunked(4).forEach { months ->
             Row(modifier = Modifier.fillMaxWidth()) {
@@ -1113,6 +1135,7 @@ private fun JournalYearMonthGrid(
                     val isSelected = month == displayedMonth
                     Box(
                         modifier = Modifier
+                            .testTag(TestTags.Journal.calendarMonthPickerMonth(month))
                             .weight(1f)
                             .height(48.dp)
                             .clip(RoundedCornerShape(24.dp))
@@ -1218,6 +1241,7 @@ private fun RowScope.JournalCalendarDayCell(
 
     Column(
         modifier = Modifier
+            .testTag(TestTags.Journal.calendarDay(date))
             .weight(1f)
             .height(48.dp)
             .clickable(enabled = !isFuture) { onTap(date) }
@@ -1274,6 +1298,7 @@ private fun JournalEmptyState(modifier: Modifier = Modifier) {
         Spacer(Modifier.height(16.dp))
         Text(
             text = "아직 기록이 없어요",
+            modifier = Modifier.testTag(TestTags.Journal.EMPTY_TITLE),
             fontSize = 22.sp,
             fontWeight = FontWeight.Bold,
             color = MPAColor.TEXT_PRIMARY.color(),

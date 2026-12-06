@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -53,6 +54,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,6 +67,7 @@ import com.example.mpa_android.model.Journal
 import com.example.mpa_android.model.JournalSamples
 import com.example.mpa_android.model.Principle
 import com.example.mpa_android.model.principleList
+import com.example.mpa_android.ui.TestTags
 import com.example.mpa_android.ui.theme.MPAColor
 import com.example.mpa_android.viewmodel.PrincipleViewModel
 import java.time.LocalDate
@@ -99,7 +102,7 @@ fun PrincipleDetailScreen(
             title = "",
             scrollBehavior = { TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState()) },
             leadingSection = {
-                IconButton(onClick = onBack) {
+                IconButton(onClick = onBack, modifier = Modifier.testTag(TestTags.PrincipleDetail.BACK)) {
                     Icon(
                         imageVector = ImageVector.vectorResource(R.drawable.ic_arrow_back),
                         contentDescription = "뒤로",
@@ -108,7 +111,10 @@ fun PrincipleDetailScreen(
                 }
             },
             trailingSection = {
-                IconButton(onClick = { if (!viewModel.togglePin(name)) isPinLimitPresented = true }) {
+                IconButton(
+                    onClick = { if (!viewModel.togglePin(name)) isPinLimitPresented = true },
+                    modifier = Modifier.testTag(TestTags.PrincipleDetail.PIN),
+                ) {
                     Icon(
                         imageVector = ImageVector.vectorResource(if (isPinned) R.drawable.ic_push_pin else R.drawable.ic_push_pin_outline),
                         contentDescription = if (isPinned) "고정 해제" else "고정",
@@ -117,15 +123,21 @@ fun PrincipleDetailScreen(
                 }
                 var isMenuExpanded by remember { mutableStateOf(false) }
                 Box {
-                    IconButton(onClick = { isMenuExpanded = true }) {
+                    IconButton(onClick = { isMenuExpanded = true }, modifier = Modifier.testTag(TestTags.PrincipleDetail.MORE)) {
                         Icon(
                             imageVector = ImageVector.vectorResource(R.drawable.ic_more_vert),
                             contentDescription = "원칙 더보기",
                             tint = MPAColor.TEXT_PRIMARY.color(),
                         )
                     }
-                    DropdownMenu(expanded = isMenuExpanded, onDismissRequest = { isMenuExpanded = false }) {
+                    DropdownMenu(
+                        expanded = isMenuExpanded,
+                        onDismissRequest = { isMenuExpanded = false },
+                        // Popups are separate windows, so the app root's testTagsAsResourceId does not reach them.
+                        modifier = Modifier.semantics { testTagsAsResourceId = true },
+                    ) {
                         DropdownMenuItem(
+                            modifier = Modifier.testTag(TestTags.PrincipleDetail.MORE_HIDE),
                             text = { Text("숨기기") },
                             onClick = {
                                 isMenuExpanded = false
@@ -134,6 +146,7 @@ fun PrincipleDetailScreen(
                             },
                         )
                         DropdownMenuItem(
+                            modifier = Modifier.testTag(TestTags.PrincipleDetail.MORE_RENAME),
                             text = { Text("이름 바꾸기") },
                             onClick = {
                                 isMenuExpanded = false
@@ -148,8 +161,8 @@ fun PrincipleDetailScreen(
 
     if (principle == null) {
         // Hidden or no longer in the list (an entry was deleted): nothing to show.
-        Box(Modifier.fillMaxSize().background(MPAColor.CANVAS.color()), contentAlignment = Alignment.Center) {
-            Text("이 원칙은 지금 목록에 없어요", color = MPAColor.TEXT_SECONDARY.color())
+        Box(Modifier.testTag(TestTags.PrincipleDetail.SCREEN).fillMaxSize().background(MPAColor.CANVAS.color()), contentAlignment = Alignment.Center) {
+            Text("이 원칙은 지금 목록에 없어요", color = MPAColor.TEXT_SECONDARY.color(), modifier = Modifier.testTag(TestTags.PrincipleDetail.NOT_FOUND))
         }
         return
     }
@@ -165,6 +178,7 @@ fun PrincipleDetailScreen(
 
     Column(
         modifier = Modifier
+            .testTag(TestTags.PrincipleDetail.SCREEN)
             .fillMaxSize()
             .background(MPAColor.CANVAS.color())
             .verticalScroll(rememberScrollState())
@@ -172,28 +186,31 @@ fun PrincipleDetailScreen(
             .padding(bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        PrincipleDetailHeader(principle)
-        PrincipleDetailStats(principle)
+        PrincipleDetailHeader(principle, modifier = Modifier.testTag(TestTags.PrincipleDetail.HEADER))
+        PrincipleDetailStats(principle, modifier = Modifier.testTag(TestTags.PrincipleDetail.STATS))
         SectionTitle("최근 ${Principle.WEEK_COUNT}주 등장 횟수")
         PrincipleWeekChart(
             counts = principle.weeklyCounts,
             weekStarts = weekStarts,
             selected = selectedWeek,
             onSelect = { index -> selectedWeek = if (selectedWeek == index) null else index },
+            modifier = Modifier.testTag(TestTags.PrincipleDetail.CHART),
         )
         SectionTitle("관련 일기")
-        Column {
+        Column(Modifier.testTag(TestTags.PrincipleDetail.RELATED)) {
             if (shown.isEmpty()) {
                 Text(
                     "이 주에는 관련 일기가 없어요",
                     fontSize = 15.sp,
                     color = MPAColor.TEXT_SECONDARY.color(),
-                    modifier = Modifier.padding(vertical = 12.dp),
+                    modifier = Modifier.testTag(TestTags.PrincipleDetail.RELATED_EMPTY).padding(vertical = 12.dp),
                 )
             }
-            shown.forEach { entry -> RelatedEntryRow(entry, onClick = { onOpenEntry(entry) }) }
+            shown.forEachIndexed { index, entry ->
+                RelatedEntryRow(entry, onClick = { onOpenEntry(entry) }, modifier = Modifier.testTag(TestTags.PrincipleDetail.relatedItem(index + 1)))
+            }
         }
-        OutlinedButton(onClick = { onOpenAll(name) }) {
+        OutlinedButton(onClick = { onOpenAll(name) }, modifier = Modifier.testTag(TestTags.PrincipleDetail.RELATED_SEE_ALL)) {
             Text(
                 "${principle.count}편 모두 보기",
                 fontWeight = FontWeight.Bold,
@@ -205,9 +222,13 @@ fun PrincipleDetailScreen(
     if (isPinLimitPresented) {
         AlertDialog(
             onDismissRequest = { isPinLimitPresented = false },
+            // Dialogs are separate windows, so the app root's testTagsAsResourceId does not reach them.
+            modifier = Modifier.testTag(TestTags.PrincipleDetail.PIN_LIMIT_ALERT).semantics { testTagsAsResourceId = true },
             title = { Text("고정은 2개까지 할 수 있어요") },
             text = { Text("다른 원칙의 고정을 풀고 다시 시도해 주세요.") },
-            confirmButton = { TextButton(onClick = { isPinLimitPresented = false }) { Text("확인") } },
+            confirmButton = {
+                TextButton(onClick = { isPinLimitPresented = false }, modifier = Modifier.testTag(TestTags.PrincipleDetail.PIN_LIMIT_ALERT_CONFIRM)) { Text("확인") }
+            },
         )
     }
 
@@ -215,9 +236,12 @@ fun PrincipleDetailScreen(
         var text by remember { mutableStateOf(principle.displayName) }
         AlertDialog(
             onDismissRequest = { isRenamePresented = false },
+            // Dialogs are separate windows, so the app root's testTagsAsResourceId does not reach them.
+            modifier = Modifier.testTag(TestTags.PrincipleDetail.RENAME_ALERT).semantics { testTagsAsResourceId = true },
             title = { Text("이름 바꾸기") },
             text = {
                 OutlinedTextField(
+                    modifier = Modifier.testTag(TestTags.PrincipleDetail.RENAME_ALERT_FIELD),
                     value = text,
                     onValueChange = { text = it },
                     singleLine = true,
@@ -225,21 +249,26 @@ fun PrincipleDetailScreen(
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    viewModel.rename(name, text)
-                    isRenamePresented = false
-                }) { Text("저장") }
+                TextButton(
+                    onClick = {
+                        viewModel.rename(name, text)
+                        isRenamePresented = false
+                    },
+                    modifier = Modifier.testTag(TestTags.PrincipleDetail.RENAME_ALERT_SAVE),
+                ) { Text("저장") }
             },
-            dismissButton = { TextButton(onClick = { isRenamePresented = false }) { Text("취소") } },
+            dismissButton = {
+                TextButton(onClick = { isRenamePresented = false }, modifier = Modifier.testTag(TestTags.PrincipleDetail.RENAME_ALERT_CANCEL)) { Text("취소") }
+            },
         )
     }
 }
 
 /** 4.2: color circle + serif name, with rank and recency in words. */
 @Composable
-private fun PrincipleDetailHeader(principle: Principle) {
+private fun PrincipleDetailHeader(principle: Principle, modifier: Modifier = Modifier) {
     Row(
-        modifier = Modifier.padding(top = 8.dp).semantics(mergeDescendants = true) { heading() },
+        modifier = modifier.padding(top = 8.dp).semantics(mergeDescendants = true) { heading() },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -266,21 +295,21 @@ private fun PrincipleDetailHeader(principle: Principle) {
 
 /** 4.4: 처음 등장 / 관련 일기 / 마지막. Not tappable. */
 @Composable
-private fun PrincipleDetailStats(principle: Principle) {
+private fun PrincipleDetailStats(principle: Principle, modifier: Modifier = Modifier) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
             .background(MPAColor.SUNKEN.color())
             .padding(vertical = 14.dp),
     ) {
         listOf(
-            Principle.dayText(principle.firstSeen) to "처음 등장",
-            "${principle.count}편" to "관련 일기",
-            Principle.dayText(principle.lastSeen) to "마지막",
-        ).forEach { (value, label) ->
+            Triple(Principle.dayText(principle.firstSeen), "처음 등장", TestTags.PrincipleDetail.STATS_FIRST_SEEN),
+            Triple("${principle.count}편", "관련 일기", TestTags.PrincipleDetail.STATS_COUNT),
+            Triple(Principle.dayText(principle.lastSeen), "마지막", TestTags.PrincipleDetail.STATS_LAST_SEEN),
+        ).forEach { (value, label, tag) ->
             Column(
-                modifier = Modifier.weight(1f).semantics(mergeDescendants = true) {},
+                modifier = Modifier.testTag(tag).weight(1f).semantics(mergeDescendants = true) {},
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(value, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = MPAColor.TEXT_PRIMARY.color())
@@ -311,11 +340,12 @@ private fun PrincipleWeekChart(
     weekStarts: List<LocalDate>,
     selected: Int?,
     onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val maxCount = (counts.maxOrNull() ?: 0).coerceAtLeast(1)
     val maxHeight = 48.dp
     val summary = "최근 ${Principle.WEEK_COUNT}주 동안 ${counts.sum()}번, 이번 주 ${counts.lastOrNull() ?: 0}번"
-    Column(Modifier.semantics(mergeDescendants = false) { contentDescription = summary }) {
+    Column(modifier.semantics(mergeDescendants = false) { contentDescription = summary }) {
         Row(Modifier.fillMaxWidth()) {
             counts.forEachIndexed { index, count ->
                 val isThisWeek = index == counts.lastIndex
@@ -325,6 +355,7 @@ private fun PrincipleWeekChart(
                 val barColor = if (isThisWeek) MPAColor.BRAND_PRIMARY.color() else MPAColor.TEXT_TERTIARY.color().copy(alpha = 0.45f)
                 Column(
                     modifier = Modifier
+                        .testTag(TestTags.PrincipleDetail.chartBar(weekStarts[index]))
                         .weight(1f)
                         .alpha(if (selected != null && !isSelected) 0.35f else 1f)
                         .clickable { onSelect(index) }
@@ -360,9 +391,9 @@ private fun PrincipleWeekChart(
 
 /** 4.6: date + title. Opens the entry. */
 @Composable
-private fun RelatedEntryRow(entry: Journal, onClick: () -> Unit) {
+private fun RelatedEntryRow(entry: Journal, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
             .clickable(onClick = onClick)

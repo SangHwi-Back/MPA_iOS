@@ -42,7 +42,7 @@ struct JournalSearchContent: View {
         if !viewModel.recentSearches.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 sectionLabel("최근 검색")
-                ForEach(viewModel.recentSearches, id: \.self) { query in
+                ForEach(Array(viewModel.recentSearches.enumerated()), id: \.element) { index, query in
                     HStack {
                         Button {
                             viewModel.applySearch(query)
@@ -54,6 +54,7 @@ struct JournalSearchContent: View {
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityIdentifier(AccessibilityID.Journal.searchRecent(index + 1))
 
                         Button {
                             viewModel.removeRecentSearch(query)
@@ -66,6 +67,7 @@ struct JournalSearchContent: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("\(query) 삭제")
+                        .accessibilityIdentifier(AccessibilityID.Journal.searchRecentRemove(index + 1))
                     }
                     .padding(.horizontal, JournalLayout.phoneGutter)
                 }
@@ -79,13 +81,14 @@ struct JournalSearchContent: View {
         if !suggestions.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 sectionLabel("키워드")
-                ForEach(suggestions) { suggestion in
+                ForEach(Array(suggestions.enumerated()), id: \.element.id) { index, suggestion in
                     Button {
                         onOpenKeyword(suggestion.name)
                     } label: {
                         keywordCard(suggestion)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier(AccessibilityID.Journal.searchKeyword(index + 1))
                     .padding(.horizontal, JournalLayout.phoneGutter)
                 }
             }
@@ -121,6 +124,7 @@ struct JournalSearchContent: View {
         if !matches.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 sectionLabel("제목·본문 \(matches.count)편")
+                    .accessibilityIdentifier(AccessibilityID.Journal.searchResultsHeader)
                 VStack(spacing: 0) {
                     ForEach(Array(matches.enumerated()), id: \.element.id) { index, entry in
                         if index > 0 {
@@ -137,6 +141,7 @@ struct JournalSearchContent: View {
                         .padding(.vertical, 12)
                         .contentShape(Rectangle())
                         .onTapGesture { onOpenEntry(entry) }
+                        .accessibilityIdentifier(AccessibilityID.Journal.searchResult(index + 1))
                     }
                 }
             }
@@ -154,5 +159,7 @@ struct JournalSearchContent: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 48)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(AccessibilityID.Journal.searchNoResults)
     }
 }

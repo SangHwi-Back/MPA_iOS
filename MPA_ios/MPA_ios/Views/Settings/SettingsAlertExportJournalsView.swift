@@ -22,8 +22,11 @@ struct SettingsAlertExportJournalsView: ViewModifier {
             .alert("기록을 내보낼까요?", isPresented: $isPresented) {
                 Button("텍스트(.md)로 내보내기") { export(.markdown) }
                     .keyboardShortcut(.defaultAction)
+                    .accessibilityIdentifier(AccessibilityID.AlertExportJournals.optionMarkdown)
                 Button("JSON으로 내보내기") { export(.json) }
+                    .accessibilityIdentifier(AccessibilityID.AlertExportJournals.optionJSON)
                 Button("취소", role: .cancel) {}
+                    .accessibilityIdentifier(AccessibilityID.AlertExportJournals.cancel)
             } message: {
                 Text(Self.message(count: journals.count))
             }

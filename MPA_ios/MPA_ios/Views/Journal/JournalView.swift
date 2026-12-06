@@ -128,12 +128,15 @@ struct JournalView: View {
                     .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(Color.TOAST_ACTION)
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier(AccessibilityID.Journal.undoToastUndo)
             }
             .padding(.horizontal, 18)
             .frame(height: 52)
             .background(Capsule().fill(Color.TOAST_BACKGROUND))
             .padding(.horizontal, JournalLayout.phoneGutter)
             .padding(.bottom, 16)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier(AccessibilityID.Journal.undoToast)
             .transition(.move(edge: .bottom).combined(with: .opacity))
         }
     }

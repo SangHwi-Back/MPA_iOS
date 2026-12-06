@@ -18,7 +18,7 @@ struct JournalListSection: View {
     
     var body: some View {
         Section {
-            ForEach(section.entries) { entry in
+            ForEach(Array(section.entries.enumerated()), id: \.element.id) { index, entry in
                 VStack(spacing: 0) {
                     JournalSwipeRow(
                         id: entry.id,
@@ -26,7 +26,8 @@ struct JournalListSection: View {
                         onDelete: {
                             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                             viewModel.delete(entry)
-                        }
+                        },
+                        deleteButtonID: AccessibilityID.Journal.listItemDelete(section.month, index + 1)
                     ) {
                         JournalEntryRow(entry: entry, keywordStages: keywordStages)
                             .padding(.horizontal, JournalLayout.phoneGutter)
@@ -43,6 +44,8 @@ struct JournalListSection: View {
                                     .background(Color.CANVAS)
                             }
                     }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier(AccessibilityID.Journal.listItem(section.month, index + 1))
                     JournalHairline()
                 }
                 .transition(.opacity)

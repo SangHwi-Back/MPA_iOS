@@ -466,6 +466,7 @@ private fun EditorBottomToolbar(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
+                .testTag(TestTags.Editor.TOOLBAR_PROMPT)
                 .clip(RoundedCornerShape(999.dp))
                 .background(MPAColor.BRAND_CONTAINER.color())
                 .padding(horizontal = 12.dp, vertical = 6.dp),

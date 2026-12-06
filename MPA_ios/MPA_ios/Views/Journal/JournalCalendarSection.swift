@@ -46,6 +46,8 @@ struct JournalCalendarSection: View {
             dayContent
                 .padding(.top, 14)
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(AccessibilityID.Journal.calendar)
     }
 
     private func dayCell(_ date: Date, hasEntry: Bool) -> some View {
@@ -65,6 +67,7 @@ struct JournalCalendarSection: View {
         .buttonStyle(.plain)
         .disabled(isFuture)
         .accessibilityLabel(journalDayAccessibilityLabel(date, hasEntry: hasEntry, isSelected: isSelected))
+        .accessibilityIdentifier(AccessibilityID.Journal.calendarDay(date))
     }
 
     @ViewBuilder
@@ -76,14 +79,16 @@ struct JournalCalendarSection: View {
                 Text(JournalDateText.selectedDay(viewModel.selectedDate))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Color.TEXT_SECONDARY)
+                    .accessibilityIdentifier(AccessibilityID.Journal.calendarSelectedHeader)
 
                 if viewModel.selectedDayEntries.isEmpty {
                     JournalDayEmptyView { onWrite(viewModel.selectedDate) }
                 } else {
-                    ForEach(viewModel.selectedDayEntries) { entry in
+                    ForEach(Array(viewModel.selectedDayEntries.enumerated()), id: \.element.id) { index, entry in
                         JournalEntryRow(entry: entry, keywordStages: keywordStages)
                             .contentShape(Rectangle())
                             .onTapGesture { onOpenEntry(entry) }
+                            .accessibilityIdentifier(AccessibilityID.Journal.calendarEntry(index + 1))
                     }
                 }
             }
@@ -111,6 +116,7 @@ private struct JournalMonthPicker: View {
                     .foregroundStyle(Color.TEXT_PRIMARY)
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier(AccessibilityID.Journal.calendarMonth)
             .popover(isPresented: $isShowingPicker) {
                 DatePicker(
                     "연·월 선택",
@@ -122,20 +128,21 @@ private struct JournalMonthPicker: View {
                 .labelsHidden()
                 .padding()
                 .presentationCompactAdaptation(.popover)
+                .accessibilityIdentifier(AccessibilityID.Journal.calendarMonthPicker)
             }
 
             Spacer(minLength: 0)
 
-            arrow("chevron.left", label: "이전 달", isEnabled: viewModel.canGoToPreviousMonth) {
+            arrow("chevron.left", label: "이전 달", identifier: AccessibilityID.Journal.calendarPrev, isEnabled: viewModel.canGoToPreviousMonth) {
                 viewModel.changeMonth(by: -1)
             }
-            arrow("chevron.right", label: "다음 달", isEnabled: viewModel.canGoToNextMonth) {
+            arrow("chevron.right", label: "다음 달", identifier: AccessibilityID.Journal.calendarNext, isEnabled: viewModel.canGoToNextMonth) {
                 viewModel.changeMonth(by: 1)
             }
         }
     }
 
-    private func arrow(_ symbol: String, label: String, isEnabled: Bool, action: @escaping () -> Void) -> some View {
+    private func arrow(_ symbol: String, label: String, identifier: String, isEnabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 17, weight: .semibold))
@@ -146,6 +153,7 @@ private struct JournalMonthPicker: View {
         .buttonStyle(.plain)
         .disabled(!isEnabled)
         .accessibilityLabel(label)
+        .accessibilityIdentifier(identifier)
     }
 }
 
@@ -182,6 +190,8 @@ struct JournalTabletCalendar: View {
                 .frame(maxWidth: isStacked ? .infinity : nil, alignment: .leading)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(AccessibilityID.Journal.calendar)
     }
 
     private var calendar: some View {
@@ -255,6 +265,7 @@ struct JournalTabletCalendar: View {
         .buttonStyle(.plain)
         .disabled(isFuture)
         .accessibilityLabel(journalDayAccessibilityLabel(date, hasEntry: !entries.isEmpty, isSelected: isSelected))
+        .accessibilityIdentifier(AccessibilityID.Journal.calendarDay(date))
     }
 
     @ViewBuilder
@@ -263,14 +274,16 @@ struct JournalTabletCalendar: View {
             Text(JournalDateText.selectedDay(viewModel.selectedDate))
                 .font(.system(size: 15, weight: .bold))
                 .foregroundStyle(Color.TEXT_PRIMARY)
+                .accessibilityIdentifier(AccessibilityID.Journal.calendarSelectedHeader)
 
             if viewModel.totalEntriesForMonth == 0 {
                 JournalMonthEmptyView()
             } else if viewModel.selectedDayEntries.isEmpty {
                 JournalDayEmptyView { onWrite(viewModel.selectedDate) }
             } else {
-                ForEach(viewModel.selectedDayEntries) { entry in
+                ForEach(Array(viewModel.selectedDayEntries.enumerated()), id: \.element.id) { index, entry in
                     entryCard(entry)
+                        .accessibilityIdentifier(AccessibilityID.Journal.calendarEntry(index + 1))
                 }
             }
         }

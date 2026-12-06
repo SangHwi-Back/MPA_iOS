@@ -73,6 +73,8 @@ struct JournalContentsView: View {
             }
         }
         .background(Color.CANVAS)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(AccessibilityID.Journal.screen)
         .navigationTitle("기록")
         .toolbar {
             if !isNavigationBarHidden {
@@ -84,6 +86,7 @@ struct JournalContentsView: View {
                             .foregroundStyle(Color.TEXT_PRIMARY)
                     }
                     .accessibilityLabel("새 일기")
+                    .accessibilityIdentifier(AccessibilityID.Journal.newJournalButton)
                 }
             }
         }

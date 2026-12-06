@@ -87,6 +87,61 @@ enum AccessibilityID {
         static func drawerCalendarEntry(_ index: Int) -> String { "home.drawer.calendar.entry.\(index)" }
     }
 
+    // Journal › 기록 (리스트 / 캘린더 / 검색)
+    enum Journal {
+        static let screen = "journal.screen"
+        /// iPad header only; the phone uses the navigation bar's Large Title.
+        static let title = "journal.title"
+        static let newJournalButton = "journal.newJournalButton"
+
+        static let search = "journal.search"
+        static let searchField = "journal.search.field"
+        static let searchClear = "journal.search.clear"
+        static let searchCancel = "journal.search.cancel"
+        static func searchRecent(_ index: Int) -> String { "journal.search.recent.\(index)" }
+        static func searchRecentRemove(_ index: Int) -> String { "journal.search.recent.\(index).remove" }
+        static func searchKeyword(_ index: Int) -> String { "journal.search.keyword.\(index)" }
+        static let searchResultsHeader = "journal.search.resultsHeader"
+        static func searchResult(_ index: Int) -> String { "journal.search.result.\(index)" }
+        static let searchNoResults = "journal.search.noResults"
+
+        static let modeToggle = "journal.modeToggle"
+        static let modeToggleList = "journal.modeToggle.list"
+        static let modeToggleCalendar = "journal.modeToggle.calendar"
+
+        /// Month section header. `month` is `yyyy-MM`.
+        static func listMonth(_ month: Date) -> String { "journal.list.\(AccessibilityID.monthKey(month))" }
+        /// Entry in a month section, numbered from 1 within that month.
+        static func listItem(_ month: Date, _ index: Int) -> String { "\(listMonth(month)).item.\(index)" }
+        static func listItemDelete(_ month: Date, _ index: Int) -> String { "\(listItem(month, index)).delete" }
+
+        static let entryMenuEdit = "journal.entryMenu.edit"
+        static let entryMenuShare = "journal.entryMenu.share"
+        static let entryMenuDelete = "journal.entryMenu.delete"
+
+        static let undoToast = "journal.undoToast"
+        static let undoToastUndo = "journal.undoToast.undo"
+
+        static let calendar = "journal.calendar"
+        static let calendarMonth = "journal.calendar.month"
+        static let calendarPrev = "journal.calendar.prev"
+        static let calendarNext = "journal.calendar.next"
+        static let calendarMonthPicker = "journal.calendar.monthPicker"
+        static let calendarMonthPickerPrevYear = "journal.calendar.monthPicker.prevYear"
+        static let calendarMonthPickerNextYear = "journal.calendar.monthPicker.nextYear"
+        static func calendarMonthPickerMonth(_ month: Date) -> String { "journal.calendar.monthPicker.month.\(AccessibilityID.monthKey(month))" }
+        static func calendarDay(_ date: Date) -> String { "journal.calendar.day.\(AccessibilityID.dayKey(date))" }
+        static let calendarSelectedHeader = "journal.calendar.selectedHeader"
+        static func calendarEntry(_ index: Int) -> String { "journal.calendar.entry.\(index)" }
+        static let calendarDayEmpty = "journal.calendar.dayEmpty"
+        static let calendarDayEmptyWrite = "journal.calendar.dayEmpty.write"
+        static let calendarMonthEmpty = "journal.calendar.monthEmpty"
+
+        static let empty = "journal.empty"
+        static let emptyTitle = "journal.empty.title"
+        static let emptyWrite = "journal.empty.write"
+    }
+
     // Journal › 일기 상세
     enum Detail {
         static let screen = "detail.screen"
@@ -141,10 +196,44 @@ enum AccessibilityID {
         static let toolbar = "editor.toolbar"
         static let toolbarPhoto = "editor.toolbar.photo"
         static let toolbarMic = "editor.toolbar.mic"
+        static let toolbarPrompt = "editor.toolbar.prompt"
         static let datePicker = "editor.datePicker"
         static let datePickerCalendar = "editor.datePicker.calendar"
         static let datePickerCancel = "editor.datePicker.cancel"
         static let datePickerConfirm = "editor.datePicker.confirm"
+    }
+
+    // Settings › 설정 목록
+    enum Settings {
+        static let screen = "settings.screen"
+        static let title = "settings.title"
+        /// `key`: "ai", "privacy", "record", "help".
+        static func section(_ key: String) -> String { "settings.section.\(key)" }
+        static let aiConnection = "settings.aiConnection"
+        static let aiConnectionValue = "settings.aiConnection.value"
+        static let biometricLock = "settings.biometricLock"
+        static let biometricLockToggle = "settings.biometricLock.toggle"
+        static let privacyDescription = "settings.privacyDescription"
+        static let dailyReminder = "settings.dailyReminder"
+        static let dailyReminderValue = "settings.dailyReminder.value"
+        static let export = "settings.export"
+        static let appInfo = "settings.appInfo"
+        static let appInfoValue = "settings.appInfo.value"
+        static let helpNote = "settings.helpNote"
+        static let aiDisclaimer = "settings.aiDisclaimer"
+    }
+
+    // Settings › AI 연결 › 외부 전송 동의 시트
+    enum AIConsentSheet {
+        static let screen = "aiConsentSheet.screen"
+        static let title = "aiConsentSheet.title"
+        static let message = "aiConsentSheet.message"
+        static let scope = "aiConsentSheet.scope"
+        /// Sent / not-sent line, numbered from 1 in display order.
+        static func scopeItem(_ index: Int) -> String { "aiConsentSheet.scope.\(index)" }
+        static let withdrawNote = "aiConsentSheet.withdrawNote"
+        static let agree = "aiConsentSheet.agree"
+        static let cancel = "aiConsentSheet.cancel"
     }
 
     // Settings › 데이터는 어디에 저장되나요?
@@ -180,9 +269,67 @@ enum AccessibilityID {
         static let cancel = "alertExportJournals.cancel"
     }
 
+    // 원칙 탭
+    enum Principle {
+        static let screen = "principle.screen"
+        static let more = "principle.more"
+        static let moreHidden = "principle.more.hidden"
+        static let current = "principle.current"
+        static func currentItem(_ index: Int) -> String { "principle.current.item.\(index)" }
+        static func currentItemMenu(_ index: Int) -> String { "principle.current.item.\(index).menu" }
+        static func currentItemPin(_ index: Int) -> String { "principle.current.item.\(index).pin" }
+        static func currentItemHide(_ index: Int) -> String { "principle.current.item.\(index).hide" }
+        static let bubbles = "principle.bubbles"
+        static let empty = "principle.empty"
+        static let emptyProgress = "principle.empty.progress"
+        static let undoToast = "principle.undoToast"
+        static let undoToastUndo = "principle.undoToast.undo"
+        static let hiddenList = "principle.hiddenList"
+        static func hiddenListItem(_ index: Int) -> String { "principle.hiddenList.item.\(index)" }
+        static func hiddenListItemUnhide(_ index: Int) -> String { "principle.hiddenList.item.\(index).unhide" }
+        static let hiddenListEmpty = "principle.hiddenList.empty"
+        static let hiddenListDone = "principle.hiddenList.done"
+        static let pinLimitAlert = "principle.pinLimitAlert"
+        static let pinLimitAlertConfirm = "principle.pinLimitAlert.confirm"
+    }
+
+    // 원칙 상세
+    enum PrincipleDetail {
+        static let screen = "principleDetail.screen"
+        static let back = "principleDetail.back"
+        static let pin = "principleDetail.pin"
+        static let more = "principleDetail.more"
+        static let moreRename = "principleDetail.more.rename"
+        static let moreHide = "principleDetail.more.hide"
+        static let notFound = "principleDetail.notFound"
+        static let header = "principleDetail.header"
+        static let stats = "principleDetail.stats"
+        static let statsFirstSeen = "principleDetail.stats.firstSeen"
+        static let statsCount = "principleDetail.stats.count"
+        static let statsLastSeen = "principleDetail.stats.lastSeen"
+        static let chart = "principleDetail.chart"
+        static func chartBar(_ weekStart: Date) -> String { "principleDetail.chart.bar.\(AccessibilityID.dayKey(weekStart))" }
+        static let related = "principleDetail.related"
+        static func relatedItem(_ index: Int) -> String { "principleDetail.related.item.\(index)" }
+        static let relatedEmpty = "principleDetail.related.empty"
+        static let relatedSeeAll = "principleDetail.related.seeAll"
+        static let renameAlert = "principleDetail.renameAlert"
+        static let renameAlertField = "principleDetail.renameAlert.field"
+        static let renameAlertSave = "principleDetail.renameAlert.save"
+        static let renameAlertCancel = "principleDetail.renameAlert.cancel"
+        static let pinLimitAlert = "principleDetail.pinLimitAlert"
+        static let pinLimitAlertConfirm = "principleDetail.pinLimitAlert.confirm"
+    }
+
     /// `yyyy-MM-dd` in the current calendar, independent of the user's locale.
     static func dayKey(_ date: Date) -> String {
         let parts = Calendar.current.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+    }
+
+    /// `yyyy-MM` in the current calendar, matching Android `YearMonth.toString()`.
+    static func monthKey(_ date: Date) -> String {
+        let parts = Calendar.current.dateComponents([.year, .month], from: date)
+        return String(format: "%04d-%02d", parts.year ?? 0, parts.month ?? 0)
     }
 }

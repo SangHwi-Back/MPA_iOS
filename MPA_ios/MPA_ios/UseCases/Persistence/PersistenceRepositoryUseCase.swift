@@ -76,9 +76,13 @@ extension PersistenceRepositoryUseCase  {
         return result.first
     }
     
-    @MainActor func fetchAll() throws -> [DTO] {
-        let descriptor = FetchDescriptor<DTO>.init(sortBy: [])
+    @MainActor func fetchAll(count: Int? = nil) throws -> [DTO] {
+        var descriptor = FetchDescriptor<DTO>.init(sortBy: [])
         let result: [DTO]
+        
+        if let count {
+            descriptor.fetchLimit = count
+        }
 #if DEBUG
         do { result = try mainContext.fetch(descriptor) } catch {
             fatalError(error.localizedDescription)

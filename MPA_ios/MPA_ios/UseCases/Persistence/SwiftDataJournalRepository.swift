@@ -19,6 +19,12 @@ final class SwiftDataJournalRepository: JournalRepository, PersistenceRepository
 
     var items: [Journal] = []
     var journals: [Journal] { items }
+    
+    var recentJournals: [Journal] {
+        get throws {
+            try fetchAll(count: HomeViewModel.recentCount)
+        }
+    }
 
     @ObservationIgnored let sortBy = [SortDescriptor(\Journal.createdAt, order: .reverse)]
     /// 앱 루트에서 주입받은 메인 컨텍스트

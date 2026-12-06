@@ -1,4 +1,6 @@
 //
+//  [NO AC] Spec: specs/journal/SCREEN_SPEC.md
+//
 //  JournalGeneralContentsView.swift
 //  MPA_ios
 //
@@ -86,6 +88,8 @@ struct JournalSwipeRow<Content: View>: View {
     let id: UUID
     @Binding var openRowID: UUID?
     let onDelete: () -> Void
+    /// Identifier of the swiped-open "삭제" button.
+    var deleteButtonID: String? = nil
     @ViewBuilder let content: Content
 
     @State private var dragOffset: CGFloat = 0
@@ -114,6 +118,7 @@ struct JournalSwipeRow<Content: View>: View {
                     .background(Color.DANGER)
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier(deleteButtonID ?? "")
             }
 
             content
@@ -174,6 +179,8 @@ struct JournalMonthHeader: View {
                     .font(.system(size: 14))
                     .foregroundStyle(Color.TEXT_SECONDARY)
             }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier(AccessibilityID.Journal.listMonth(month))
             .padding(.horizontal, JournalLayout.phoneGutter)
             JournalHairline()
         }

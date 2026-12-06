@@ -30,6 +30,7 @@ struct JournalSearchField: View {
                     .focused($isFocused)
                     .submitLabel(.search)
                     .onSubmit(onSubmit)
+                    .accessibilityIdentifier(AccessibilityID.Journal.searchField)
 
                 if !viewModel.searchQuery.isEmpty {
                     Button {
@@ -41,6 +42,7 @@ struct JournalSearchField: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("지우기")
+                    .accessibilityIdentifier(AccessibilityID.Journal.searchClear)
                 }
             }
             .padding(.horizontal, 14)
@@ -54,6 +56,8 @@ struct JournalSearchField: View {
             }
             .opacity(isEnabled ? 1 : 0.6)
             .disabled(!isEnabled)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier(AccessibilityID.Journal.search)
             .onChange(of: isFocused) { _, focused in
                 if focused {
                     viewModel.isSearchActive = true
@@ -68,6 +72,7 @@ struct JournalSearchField: View {
                 .font(.system(size: 16))
                 .foregroundStyle(Color.BRAND_PRIMARY)
                 .buttonStyle(.plain)
+                .accessibilityIdentifier(AccessibilityID.Journal.searchCancel)
             }
         }
     }

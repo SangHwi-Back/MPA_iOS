@@ -34,6 +34,8 @@ import com.example.mpa_android.model.AIConnectionState
 import com.example.mpa_android.model.AIKeyConnection
 import com.example.mpa_android.model.AIUnavailableReason
 import com.example.mpa_android.model.Journal
+import androidx.compose.ui.platform.testTag
+import com.example.mpa_android.ui.TestTags
 import com.example.mpa_android.ui.theme.MPAColor
 import com.example.mpa_android.viewmodel.SettingsUiState
 import com.example.mpa_android.viewmodel.SettingsViewModel
@@ -114,6 +116,7 @@ private fun SettingsContent(
 
     Column(
         modifier = Modifier
+            .testTag(TestTags.Settings.SCREEN)
             .fillMaxSize()
             .background(MPAColor.CANVAS.color())
             .verticalScroll(rememberScrollState())
@@ -131,38 +134,48 @@ private fun SettingsContent(
 //        )
 //        Spacer(Modifier.height(16.dp))
 
-        SettingsSectionHeader("AI")
+        SettingsSectionHeader("AI", Modifier.testTag(TestTags.Settings.section("ai")))
         SettingsRow(
             iconRes = R.drawable.ic_settings_ai,
             title = "AI 연결",
             subtitle = connectionValue(state.aiConnection),
             subtitleColor = connectionValueColor(state.aiConnection),
             onClick = actions.onOpenAIConnection,
+            modifier = Modifier.testTag(TestTags.Settings.AI_CONNECTION),
+            subtitleModifier = Modifier.testTag(TestTags.Settings.AI_CONNECTION_VALUE),
         )
 
         SettingsSectionGap()
-        SettingsSectionHeader("개인정보")
+        SettingsSectionHeader("개인정보", Modifier.testTag(TestTags.Settings.section("privacy")))
         SettingsRow(
             iconRes = R.drawable.ic_settings_lock,
             title = "지문·얼굴로 잠금",
             subtitle = "앱을 열 때마다 확인",
             onClick = { actions.onBiometricLockChange(!state.biometricLockEnabled) },
+            modifier = Modifier.testTag(TestTags.Settings.BIOMETRIC_LOCK),
         ) {
-            SettingsSwitch(state.biometricLockEnabled, actions.onBiometricLockChange)
+            SettingsSwitch(
+                state.biometricLockEnabled,
+                actions.onBiometricLockChange,
+                modifier = Modifier.testTag(TestTags.Settings.BIOMETRIC_LOCK_TOGGLE),
+            )
         }
         SettingsRow(
             iconRes = R.drawable.ic_settings_data,
             title = "데이터는 어디에 저장되나요?",
             onClick = actions.onOpenPrivacyDescription,
+            modifier = Modifier.testTag(TestTags.Settings.PRIVACY_DESCRIPTION),
         )
 
         SettingsSectionGap()
-        SettingsSectionHeader("기록")
+        SettingsSectionHeader("기록", Modifier.testTag(TestTags.Settings.section("record")))
         SettingsRow(
             iconRes = R.drawable.ic_settings_reminder,
             title = "매일 쓰기 알림",
             subtitle = state.dailyReminderTime,
             onClick = actions.onOpenDailyReminder,
+            modifier = Modifier.testTag(TestTags.Settings.DAILY_REMINDER),
+            subtitleModifier = Modifier.testTag(TestTags.Settings.DAILY_REMINDER_VALUE),
         )
         SettingsRow(
             iconRes = R.drawable.ic_settings_export,
@@ -170,17 +183,18 @@ private fun SettingsContent(
             subtitle = "텍스트 또는 JSON",
             enabled = canExport,
             onClick = actions.onOpenExport,
+            modifier = Modifier.testTag(TestTags.Settings.EXPORT),
         )
 
         SettingsSectionGap()
-        SettingsSectionHeader("도움말")
+        SettingsSectionHeader("도움말", Modifier.testTag(TestTags.Settings.section("help")))
         // Android has no "앱 정보" row; crisis help lives only in the help resource card (3).
         Text(
             text = "도움이 필요할 때는 App Store 혹은 Play Store 에 댓글을 남겨주시기 바랍니다.",
             fontSize = 14.sp,
             lineHeight = 20.sp,
             color = MPAColor.TEXT_SECONDARY.color(),
-            modifier = Modifier.padding(horizontal = SettingsGutter, vertical = 8.dp),
+            modifier = Modifier.testTag(TestTags.Settings.HELP_NOTE).padding(horizontal = SettingsGutter, vertical = 8.dp),
         )
 
         Text(
@@ -188,7 +202,7 @@ private fun SettingsContent(
             fontSize = 13.sp,
             lineHeight = 19.sp,
             color = MPAColor.TEXT_SECONDARY.color(),
-            modifier = Modifier.padding(start = 60.dp, end = SettingsGutter, top = 12.dp),
+            modifier = Modifier.testTag(TestTags.Settings.AI_DISCLAIMER).padding(start = 60.dp, end = SettingsGutter, top = 12.dp),
         )
     }
 }
@@ -216,13 +230,13 @@ private fun SettingsSectionGap() {
 }
 
 @Composable
-internal fun SettingsSectionHeader(text: String) {
+internal fun SettingsSectionHeader(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
         fontSize = 14.sp,
         fontWeight = FontWeight.Bold,
         color = MPAColor.BRAND_PRIMARY.color(),
-        modifier = Modifier
+        modifier = modifier
             .padding(horizontal = SettingsGutter)
             .padding(top = 8.dp, bottom = 4.dp)
             .semantics { heading() },
@@ -237,10 +251,12 @@ private fun SettingsRow(
     subtitleColor: Color = MPAColor.TEXT_SECONDARY.color(),
     enabled: Boolean = true,
     onClick: () -> Unit = {},
+    modifier: Modifier = Modifier,
+    subtitleModifier: Modifier = Modifier,
     trailing: @Composable () -> Unit = {},
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
             .alpha(if (enabled) 1f else 0.38f)
@@ -261,7 +277,7 @@ private fun SettingsRow(
         ) {
             Text(text = title, fontSize = 16.sp, color = MPAColor.TEXT_PRIMARY.color())
             if (subtitle != null) {
-                Text(text = subtitle, fontSize = 14.sp, color = subtitleColor)
+                Text(text = subtitle, fontSize = 14.sp, color = subtitleColor, modifier = subtitleModifier)
             }
         }
         trailing()
@@ -269,10 +285,11 @@ private fun SettingsRow(
 }
 
 @Composable
-internal fun SettingsSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boolean = true) {
+internal fun SettingsSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boolean = true, modifier: Modifier = Modifier) {
     Switch(
         checked = checked,
         onCheckedChange = onCheckedChange,
+        modifier = modifier,
         enabled = enabled,
         thumbContent = if (checked) {
             {

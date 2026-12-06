@@ -80,19 +80,26 @@ struct PrincipleDetailView: View {
             } else {
                 // Hidden or no longer in the list.
                 ContentUnavailableView("원칙을 찾을 수 없어요", systemImage: "circle.dashed")
+                    .accessibilityIdentifier(AccessibilityID.PrincipleDetail.notFound)
             }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(AccessibilityID.PrincipleDetail.screen)
         .background(Color.CANVAS)
         .navigationBarTitleDisplayMode(.inline)
         .alert("이름 바꾸기", isPresented: $isRenamePresented) {
             TextField(name, text: $renameText)
+                .accessibilityIdentifier(AccessibilityID.PrincipleDetail.renameAlertField)
             Button("취소", role: .cancel) {}
+                .accessibilityIdentifier(AccessibilityID.PrincipleDetail.renameAlertCancel)
             Button("저장") { store.rename(name, to: renameText) }
+                .accessibilityIdentifier(AccessibilityID.PrincipleDetail.renameAlertSave)
         } message: {
             Text("비우면 원래 이름(\(name))으로 돌아가요.")
         }
         .alert("고정은 2개까지 할 수 있어요", isPresented: $isPinLimitAlertPresented) {
             Button("확인", role: .cancel) {}
+                .accessibilityIdentifier(AccessibilityID.PrincipleDetail.pinLimitAlertConfirm)
         } message: {
             Text("다른 원칙의 고정을 풀고 다시 시도해 주세요.")
         }
@@ -116,6 +123,7 @@ struct PrincipleDetailView: View {
                     .foregroundStyle(principle.isPinned ? Color.BRAND_PRIMARY : Color.TEXT_PRIMARY)
             }
             .accessibilityLabel(principle.isPinned ? "고정 해제" : "고정")
+            .accessibilityIdentifier(AccessibilityID.PrincipleDetail.pin)
             Menu {
                 Button {
                     renameText = principle.displayName
@@ -123,17 +131,20 @@ struct PrincipleDetailView: View {
                 } label: {
                     Label("이름 바꾸기", systemImage: "pencil")
                 }
+                .accessibilityIdentifier(AccessibilityID.PrincipleDetail.moreRename)
                 Button(role: .destructive) {
                     onHidden()
                     store.hide(name)
                 } label: {
                     Label("숨기기", systemImage: "eye.slash")
                 }
+                .accessibilityIdentifier(AccessibilityID.PrincipleDetail.moreHide)
             } label: {
                 Image(systemName: "ellipsis")
                     .foregroundStyle(Color.TEXT_PRIMARY)
             }
             .accessibilityLabel("더보기")
+            .accessibilityIdentifier(AccessibilityID.PrincipleDetail.more)
         }
     }
 
@@ -157,6 +168,7 @@ struct PrincipleDetailView: View {
             }
         }
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(AccessibilityID.PrincipleDetail.header)
     }
 
     // MARK: - 4.4 Three numbers (no action)
@@ -168,26 +180,33 @@ struct PrincipleDetailView: View {
             ("\(principle.count)편", "관련 일기"),
             (Principle.dayText(principle.lastSeen), "마지막"),
         ]
+        let ids = [AccessibilityID.PrincipleDetail.statsFirstSeen, AccessibilityID.PrincipleDetail.statsCount, AccessibilityID.PrincipleDetail.statsLastSeen]
         if isRegular {
             HStack(spacing: 16) {
-                ForEach(items, id: \.1) { value, label in
-                    statCell(value: value, label: label, alignment: .leading)
+                ForEach(Array(items.enumerated()), id: \.element.1) { index, item in
+                    statCell(value: item.0, label: item.1, alignment: .leading)
                         .padding(.horizontal, 22)
                         .padding(.vertical, 20)
                         .background(cardBackground)
+                        .accessibilityIdentifier(ids[index])
                 }
             }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier(AccessibilityID.PrincipleDetail.stats)
         } else {
             HStack(spacing: 0) {
                 ForEach(Array(items.enumerated()), id: \.offset) { index, item in
                     if index > 0 { Divider().overlay(Color.HAIRLINE) }
                     statCell(value: item.0, label: item.1, alignment: .center)
                         .padding(.vertical, 16)
+                        .accessibilityIdentifier(ids[index])
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
             .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color.SURFACE))
             .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.HAIRLINE, lineWidth: 1))
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier(AccessibilityID.PrincipleDetail.stats)
         }
     }
 
@@ -236,15 +255,17 @@ struct PrincipleDetailView: View {
                     .font(.system(size: 16))
                     .foregroundStyle(Color.BRAND_PRIMARY)
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier(AccessibilityID.PrincipleDetail.relatedSeeAll)
             }
             .padding(.horizontal, isRegular ? 30 : 0)
             .padding(.vertical, isRegular ? 20 : 12)
-            ForEach(entries) { entry in
+            ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
                 Divider().overlay(Color.HAIRLINE)
                 Button { onOpenEntry(entry.id) } label: {
                     relatedRow(entry)
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier(AccessibilityID.PrincipleDetail.relatedItem(index + 1))
             }
             if entries.isEmpty {
                 Divider().overlay(Color.HAIRLINE)
@@ -253,8 +274,11 @@ struct PrincipleDetailView: View {
                     .foregroundStyle(Color.TEXT_SECONDARY)
                     .padding(.vertical, 20)
                     .padding(.horizontal, isRegular ? 30 : 0)
+                    .accessibilityIdentifier(AccessibilityID.PrincipleDetail.relatedEmpty)
             }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(AccessibilityID.PrincipleDetail.related)
     }
 
     @ViewBuilder
@@ -351,9 +375,11 @@ struct PrincipleWeekChart: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(isThisWeek ? "이번 주" : label(weekStarts[safe: index])) \(counts[index])번")
                 .accessibilityAddTraits(selectedWeek == index ? [.isButton, .isSelected] : .isButton)
+                .accessibilityIdentifier(weekStarts[safe: index].map(AccessibilityID.PrincipleDetail.chartBar) ?? "")
             }
         }
         .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(AccessibilityID.PrincipleDetail.chart)
         .accessibilityLabel("최근 8주 동안 \(counts.reduce(0, +))번, 이번 주 \(counts.last ?? 0)번")
     }
 

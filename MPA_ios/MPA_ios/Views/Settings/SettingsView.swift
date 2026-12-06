@@ -131,6 +131,7 @@ private struct SettingsListContent: View {
                     .foregroundStyle(Color.TEXT_PRIMARY)
                     .padding(.bottom, isRegular ? 4 : 0)
                     .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier(AccessibilityID.Settings.title)
 
                 aiSection
                 privacySection
@@ -141,15 +142,18 @@ private struct SettingsListContent: View {
             .padding(.top, isRegular ? 12 : 36)
             .padding(.bottom, 32)
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(AccessibilityID.Settings.screen)
     }
 
     private var aiSection: some View {
-        SettingsSection(title: "AI", isRegular: isRegular, fill: isRegular ? Color.BRAND_CONTAINER : Color.SURFACE) {
+        SettingsSection(title: "AI", isRegular: isRegular, fill: isRegular ? Color.BRAND_CONTAINER : Color.SURFACE, identifier: AccessibilityID.Settings.section("ai")) {
             SettingsRow(
                 tile: isRegular ? nil : "settings_tile_ai",
                 title: "AI 연결",
                 isSelected: selection == .aiConnection,
-                action: { onOpen(.aiConnection) }
+                action: { onOpen(.aiConnection) },
+                identifier: AccessibilityID.Settings.aiConnection
             ) {
                 SettingsRowValue(text: connectionValue, color: connectionValueColor)
                 SettingsChevron(isSelected: selection == .aiConnection)
@@ -158,18 +162,20 @@ private struct SettingsListContent: View {
     }
 
     private var privacySection: some View {
-        SettingsSection(title: "개인정보", isRegular: isRegular) {
-            SettingsRow(tile: tile("settings_tile_lock"), title: viewModel.biometricLockTitle) {
+        SettingsSection(title: "개인정보", isRegular: isRegular, identifier: AccessibilityID.Settings.section("privacy")) {
+            SettingsRow(tile: tile("settings_tile_lock"), title: viewModel.biometricLockTitle, identifier: AccessibilityID.Settings.biometricLock) {
                 Toggle(viewModel.biometricLockTitle, isOn: $viewModel.faceIDLocked)
                     .labelsHidden()
                     .tint(Color.BRAND_PRIMARY)
+                    .accessibilityIdentifier(AccessibilityID.Settings.biometricLockToggle)
             }
             SettingsRowDivider(isRegular: isRegular)
             SettingsRow(
                 tile: tile("settings_tile_data"),
                 title: "데이터는 어디에 저장되나요?",
                 isSelected: selection == .privacyDescription,
-                action: { onOpen(.privacyDescription) }
+                action: { onOpen(.privacyDescription) },
+                identifier: AccessibilityID.Settings.privacyDescription
             ) {
                 SettingsChevron(isSelected: selection == .privacyDescription)
             }
@@ -177,13 +183,13 @@ private struct SettingsListContent: View {
     }
 
     private var recordSection: some View {
-        SettingsSection(title: "기록", isRegular: isRegular) {
-            SettingsRow(tile: tile("settings_tile_reminder"), title: "매일 쓰기 알림", action: { viewModel.isDailyReminderSheetPresented = true }) {
+        SettingsSection(title: "기록", isRegular: isRegular, identifier: AccessibilityID.Settings.section("record")) {
+            SettingsRow(tile: tile("settings_tile_reminder"), title: "매일 쓰기 알림", action: { viewModel.isDailyReminderSheetPresented = true }, identifier: AccessibilityID.Settings.dailyReminder) {
                 SettingsRowValue(text: viewModel.dailyReminderTime)
                 SettingsChevron()
             }
             SettingsRowDivider(isRegular: isRegular)
-            SettingsRow(tile: tile("settings_tile_export"), title: "기록 내보내기", action: { viewModel.isExportAlertPresented = true }) {
+            SettingsRow(tile: tile("settings_tile_export"), title: "기록 내보내기", action: { viewModel.isExportAlertPresented = true }, identifier: AccessibilityID.Settings.export) {
                 SettingsChevron()
             }
         }
@@ -191,8 +197,8 @@ private struct SettingsListContent: View {
 
     private var helpSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SettingsSection(title: "도움말", isRegular: isRegular) {
-                SettingsRow(tile: tile("settings_tile_about"), title: "앱 정보", action: {}) {
+            SettingsSection(title: "도움말", isRegular: isRegular, identifier: AccessibilityID.Settings.section("help")) {
+                SettingsRow(tile: tile("settings_tile_about"), title: "앱 정보", action: {}, identifier: AccessibilityID.Settings.appInfo) {
                     SettingsRowValue(text: viewModel.appVersion)
                     if isRegular {
                         SettingsChevron()
@@ -201,9 +207,11 @@ private struct SettingsListContent: View {
             }
 
             SettingsFootnote("도움이 필요할 때는 App Store 혹은 Play Store 에 댓글을 남겨주시기 바랍니다.")
+                .accessibilityIdentifier(AccessibilityID.Settings.helpNote)
                 .padding(.top, isRegular ? 12 : 0)
 
             SettingsFootnote("AI가 만든 조언과 요약은 전문적인 상담이나 의료 조언을 대신하지 않아요.")
+                .accessibilityIdentifier(AccessibilityID.Settings.aiDisclaimer)
                 .padding(.top, isRegular ? 12 : 0)
         }
     }
@@ -236,6 +244,7 @@ struct SettingsSection<Content: View>: View {
     var title: String?
     let isRegular: Bool
     var fill: Color = .SURFACE
+    var identifier: String? = nil
     @ViewBuilder var content: () -> Content
 
     var body: some View {
@@ -253,6 +262,7 @@ struct SettingsSection<Content: View>: View {
             }
             .background(fill, in: .rect(cornerRadius: isRegular ? SettingsLayout.tabletCardRadius : SettingsLayout.phoneCardRadius))
         }
+        .settingsIdentifier(identifier, contain: true)
     }
 }
 
@@ -263,6 +273,7 @@ struct SettingsRow<Trailing: View>: View {
     var isSelected = false
     var titleColor: Color = .TEXT_PRIMARY
     var action: (() -> Void)?
+    var identifier: String? = nil
     @ViewBuilder var trailing: () -> Trailing
 
     var body: some View {
@@ -273,8 +284,10 @@ struct SettingsRow<Trailing: View>: View {
                 rowContent
             }
             .buttonStyle(.plain)
+            .settingsIdentifier(identifier)
         } else {
             rowContent
+                .settingsIdentifier(identifier, contain: true)
         }
     }
 
@@ -361,6 +374,22 @@ struct SettingsFootnote: View {
             .foregroundStyle(Color.TEXT_SECONDARY)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 16)
+    }
+}
+
+extension View {
+    /// Adds an identifier only when one is given, so shared rows without one stay unchanged.
+    @ViewBuilder
+    func settingsIdentifier(_ identifier: String?, contain: Bool = false) -> some View {
+        if let identifier {
+            if contain {
+                accessibilityElement(children: .contain).accessibilityIdentifier(identifier)
+            } else {
+                accessibilityIdentifier(identifier)
+            }
+        } else {
+            self
+        }
     }
 }
 

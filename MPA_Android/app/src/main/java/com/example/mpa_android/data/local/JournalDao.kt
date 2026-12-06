@@ -14,6 +14,10 @@ interface JournalDao {
     @Query("SELECT * FROM journals ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<JournalWithRelations>>
 
+    @Transaction
+    @Query("SELECT * FROM journals ORDER BY createdAt DESC LIMIT :count")
+    fun observeRecent(count: Int): Flow<List<JournalWithRelations>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertJournal(journal: JournalEntity)
 
