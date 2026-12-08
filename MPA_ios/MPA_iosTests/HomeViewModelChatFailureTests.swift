@@ -48,7 +48,7 @@ final class HomeViewModelChatFailureTests: XCTestCase {
 
         await sut.generateAdvice()
 
-        XCTAssertEqual(sut.chatFailure, .quotaExceeded)
+        XCTAssertEqual(sut.chatFailure?.reason, .quotaExceeded)
         XCTAssertEqual(sut.advicePhase, .failed)
     }
 
@@ -59,7 +59,7 @@ final class HomeViewModelChatFailureTests: XCTestCase {
 
         await sut.generateAdvice()
 
-        XCTAssertEqual(sut.chatFailure, .failed)
+        XCTAssertEqual(sut.chatFailure?.reason, .failed)
     }
 
     func testSuccessClearsFailure() async {
@@ -68,7 +68,7 @@ final class HomeViewModelChatFailureTests: XCTestCase {
         let sut = model(generator)
 
         await sut.generateAdvice()
-        XCTAssertEqual(sut.chatFailure, .offline)
+        XCTAssertEqual(sut.chatFailure?.reason, .offline)
 
         generator.error = nil
         await sut.generateAdvice()
@@ -82,12 +82,23 @@ final class HomeViewModelChatFailureTests: XCTestCase {
         let sut = model(generator)
 
         await sut.generateAdvice()
-        XCTAssertEqual(sut.chatFailure, .quotaExceeded)
+        XCTAssertEqual(sut.chatFailure?.reason, .quotaExceeded)
 
         sut.aiStatus = .keyError(.geminiAPIKey)
 
         XCTAssertNil(sut.chatFailure)
         XCTAssertEqual(sut.warningReason, .invalidKey)
+    }
+
+    func testQuotaAlertDetailShowsWaitAndLink() {
+        let url = URL(string: "https://aistudio.google.com/docs/rate-limits")
+        XCTAssertEqual(
+            AIChatError.quotaExceeded(referenceURL: url, retryDelay: 10_578).homeAlertDetail,
+            "재시도까지 2시간 56분\n자세한 정보: https://aistudio.google.com/docs/rate-limits"
+        )
+        XCTAssertEqual(AIChatError.quotaExceeded(referenceURL: nil, retryDelay: 20).homeAlertDetail, "재시도까지 1분")
+        XCTAssertNil(AIChatError.quotaExceeded(referenceURL: nil, retryDelay: nil).homeAlertDetail)
+        XCTAssertNil(AIChatError.offline.homeAlertDetail)
     }
 
     func testKeyErrorSkipsAdvice() async {

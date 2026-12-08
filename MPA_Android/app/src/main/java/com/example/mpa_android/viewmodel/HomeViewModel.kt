@@ -53,7 +53,7 @@ data class HomeUiState(
     val principlePreferences: PrinciplePreferences = PrinciplePreferences(),
     val aiStatus: HomeAIStatus = HomeAIStatus.Available(com.example.mpa_android.model.AIEngine.GEMINI_NANO),
     /** Why the last AI call on 오늘 failed (3.12). A call result: never saved, cleared by a success or a connection change. */
-    val chatFailure: AIChatException.Reason? = null,
+    val chatFailure: AIChatException? = null,
     val now: LocalDateTime = LocalDateTime.now(),
     val advicePhase: HomeAIPhase = HomeAIPhase.Idle,
     val promptPhase: HomeAIPhase = HomeAIPhase.Idle,
@@ -111,10 +111,11 @@ data class HomeUiState(
             .any { JournalSensitiveContent.isSensitive(it.title + " " + it.body) }
 
     /** What the warning button shows (3.12): a failed call first, then a rejected key. Null for none or no AI. */
-    val warningReason: AIChatException.Reason?
-        get() = chatFailure ?: AIChatException.Reason.INVALID_KEY.takeIf { aiStatus is HomeAIStatus.KeyError }
+    val aiException: AIChatException?
+        get() = chatFailure ?:
+            if (aiStatus is HomeAIStatus.KeyError) AIChatException.InvalidKey("${aiStatus.engine} key not available") else null
 
-    val showsWarning: Boolean get() = warningReason != null || aiStatus.showsUnavailableWarning
+    val showsWarning: Boolean get() = aiException != null || aiStatus.showsUnavailableWarning
 
     /** Entries a text was based on, oldest first (3.4). */
     fun sources(text: AIText?): List<Journal> =
@@ -271,7 +272,7 @@ class HomeViewModel @Inject constructor(
     }
 
     /** Device AI and unexpected errors count as a plain failure (3.12). The last result wins when calls overlap. */
-    private fun failureReason(error: Throwable) = (error as? AIChatException)?.reason ?: AIChatException.Reason.FAILED
+    private fun failureReason(error: Throwable) = (error as? AIChatException) ?: AIChatException.Failed(error.toString())
 
     fun toggleSummary() = local.update { it.copy(isSummaryExpanded = !it.isSummaryExpanded) }
 

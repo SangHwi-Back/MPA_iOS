@@ -127,6 +127,34 @@ class AIChatClientTest {
     }
 
     @Test
+    fun geminiQuotaReadsHelpLinkAndRetryDelay() = runTest {
+        val body = """{"error":{"code":429,"details":[
+            {"@type":"type.googleapis.com/google.rpc.Help","links":[{"url":"https://aistudio.google.com/docs/rate-limits"}]},
+            {"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"31690s"}]}}"""
+        respond(429, body)
+        respond(429, body)
+        try {
+            gemini().chat(listOf(user("hi")))
+            fail("Expected QuotaExceeded")
+        } catch (e: AIChatException.QuotaExceeded) {
+            assertEquals("https://aistudio.google.com/docs/rate-limits", e.referenceUrl.toString())
+            assertEquals(31690L, e.retryDelay)
+        }
+    }
+
+    @Test
+    fun quotaWithoutDetailsReadsRetryAfterHeader() = runTest {
+        repeat(2) { server.enqueue(MockResponse().setResponseCode(429).setHeader("Retry-After", "20").setBody("{}")) }
+        try {
+            openAI().chat(listOf(user("hi")))
+            fail("Expected QuotaExceeded")
+        } catch (e: AIChatException.QuotaExceeded) {
+            assertEquals(null, e.referenceUrl)
+            assertEquals(20L, e.retryDelay)
+        }
+    }
+
+    @Test
     fun serverErrorFailsAfterOneRetry() = runTest {
         respond(500)
         respond(500)

@@ -139,9 +139,24 @@ enum HomeAIError: Error {
     case generationFailed
 }
 
+extension AIChatError {
+    /// Lines under the alert's one line (3.12): the wait and the help link of a quota failure, when the provider sent them.
+    var homeAlertDetail: String? {
+        guard case .quotaExceeded(let referenceURL, let retryDelay) = self else { return nil }
+        var lines: [String] = []
+        if let retryDelay {
+            let minutes = Int(retryDelay) / 60
+            let hours = minutes / 60
+            lines.append("재시도까지 " + (hours > 0 ? "\(hours)시간 " : "") + "\(max(minutes % 60, 1))분")
+        }
+        if let referenceURL { lines.append("자세한 정보: \(referenceURL.absoluteString)") }
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
+    }
+}
+
 /// Writes the AI texts on 오늘.
 extension AIChatError.Reason {
-    /// One line in the warning alert of a failed call (3.12). The response body is never read, so no retry time.
+    /// One line in the warning alert of a failed call (3.12). A quota failure adds `AIChatError.homeAlertDetail` under it.
     var homeAlertMessage: String {
         switch self {
         case .invalidKey: return "API 키가 올바르지 않아요."

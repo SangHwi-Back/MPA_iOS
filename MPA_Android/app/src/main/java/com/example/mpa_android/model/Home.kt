@@ -1,11 +1,13 @@
 package com.example.mpa_android.model
 
+import androidx.room.util.newStringBuilder
 import com.example.mpa_android.data.ai.AIChatException
 import kotlin.uuid.Uuid
 import java.time.LocalDate
 import kotlin.time.Clock
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 val AIProvider.engine: AIEngine
     get() = when (this) {
@@ -13,32 +15,78 @@ val AIProvider.engine: AIEngine
         AIProvider.OPENAI -> AIEngine.OPENAI_API_KEY
     }
 
+private const val AIChatExceptionInvalidKeyHomeMessage      = "API 키가 올바르지 않아요."
+private const val AIChatExceptionQuotaExceededHomeMessage   = "AI 요청이 너무 많아요. 잠시 후 다시 시도해 주세요."
+private const val AIChatExceptionOfflineHomeMessage         = "인터넷에 연결되면 다시 시도해 주세요."
+private const val AIChatExceptionBlockedHomeMessage         = "AI가 이 내용에는 답하지 않았어요."
+private const val AIChatExceptionFailedHomeMessage          = "AI 요청이 실패했어요. 잠시 후 다시 시도해 주세요."
+
+private const val AIChatExceptionInvalidKeyHomeWarningText  = "키 에러"
+private const val AIChatExceptionQuotaExceededHomeWarningText = "요청 초과"
+
+private const val AIChatExceptionInvalidKeyHomeWarningLabel = "API 키 오류"
+private const val AIChatExceptionQuotaExceededHomeWarningLabel = "AI 요청 초과"
+private const val AIChatExceptionOfflineHomeWarningLabel = "인터넷 연결 끊김"
+private const val AIChatExceptionBlockedHomeWarningLabel = "AI가 답변을 거부함"
+private const val AIChatExceptionFailedHomeWarningLabel = "AI 요청 실패"
 /** One line in the warning dialog of a failed call (3.12). The response body is never read, so no retry time. */
 val AIChatException.Reason.homeAlertMessage: String
     get() = when (this) {
-        AIChatException.Reason.INVALID_KEY -> "API 키가 올바르지 않아요."
-        AIChatException.Reason.QUOTA_EXCEEDED -> "AI 요청이 너무 많아요. 잠시 후 다시 시도해 주세요."
-        AIChatException.Reason.OFFLINE -> "인터넷에 연결되면 다시 시도해 주세요."
-        AIChatException.Reason.BLOCKED -> "AI가 이 내용에는 답하지 않았어요."
-        AIChatException.Reason.FAILED -> "AI 요청이 실패했어요. 잠시 후 다시 시도해 주세요."
+        AIChatException.Reason.INVALID_KEY -> AIChatExceptionInvalidKeyHomeMessage
+        AIChatException.Reason.QUOTA_EXCEEDED -> AIChatExceptionQuotaExceededHomeMessage
+        AIChatException.Reason.OFFLINE -> AIChatExceptionOfflineHomeMessage
+        AIChatException.Reason.BLOCKED -> AIChatExceptionBlockedHomeMessage
+        AIChatException.Reason.FAILED -> AIChatExceptionFailedHomeMessage
+    }
+
+val AIChatException.homeAlertMessage: String
+    get() = when (this) {
+        is AIChatException.InvalidKey -> AIChatExceptionInvalidKeyHomeMessage
+        is AIChatException.QuotaExceeded -> buildString {
+            append(AIChatExceptionQuotaExceededHomeMessage)
+            retryDelay?.seconds?.toComponents { hours, minutes, _, _ ->
+                append("\n재시도까지 ")
+                if (hours > 0) append("${hours}시간 ")
+                append("${minutes.coerceAtLeast(1)}분")
+            }
+            referenceUrl?.let { append("\n자세한 정보: $it") }
+        }
+        is AIChatException.Offline -> AIChatExceptionOfflineHomeMessage
+        is AIChatException.Blocked -> AIChatExceptionBlockedHomeMessage
+        is AIChatException.Failed -> AIChatExceptionFailedHomeMessage
     }
 
 /** Text inside the warning button (3.12). Null for an icon-only circle. */
 val AIChatException.Reason.homeWarningText: String?
     get() = when (this) {
-        AIChatException.Reason.INVALID_KEY -> "키 에러"
-        AIChatException.Reason.QUOTA_EXCEEDED -> "요청 초과"
+        AIChatException.Reason.INVALID_KEY -> AIChatExceptionInvalidKeyHomeWarningText
+        AIChatException.Reason.QUOTA_EXCEEDED -> AIChatExceptionQuotaExceededHomeWarningText
         AIChatException.Reason.OFFLINE, AIChatException.Reason.BLOCKED, AIChatException.Reason.FAILED -> null
+    }
+
+val AIChatException.homeWarningText: String?
+    get() = when (this) {
+        is AIChatException.InvalidKey -> AIChatExceptionInvalidKeyHomeWarningText
+        is AIChatException.QuotaExceeded -> AIChatExceptionQuotaExceededHomeWarningText
+        else -> null
     }
 
 /** Accessibility label of the warning button (3.12). */
 val AIChatException.Reason.homeWarningLabel: String
     get() = when (this) {
-        AIChatException.Reason.INVALID_KEY -> "API 키 오류"
-        AIChatException.Reason.QUOTA_EXCEEDED -> "AI 요청 초과"
-        AIChatException.Reason.OFFLINE -> "인터넷 연결 끊김"
-        AIChatException.Reason.BLOCKED -> "AI가 답변을 거부함"
-        AIChatException.Reason.FAILED -> "AI 요청 실패"
+        AIChatException.Reason.INVALID_KEY -> AIChatExceptionInvalidKeyHomeWarningLabel
+        AIChatException.Reason.QUOTA_EXCEEDED -> AIChatExceptionQuotaExceededHomeWarningLabel
+        AIChatException.Reason.OFFLINE -> AIChatExceptionOfflineHomeWarningLabel
+        AIChatException.Reason.BLOCKED -> AIChatExceptionBlockedHomeWarningLabel
+        AIChatException.Reason.FAILED -> AIChatExceptionFailedHomeWarningLabel
+    }
+val AIChatException.homeWarningLabel: String
+    get() = when (this) {
+        is AIChatException.InvalidKey -> AIChatExceptionInvalidKeyHomeWarningLabel
+        is AIChatException.QuotaExceeded -> AIChatExceptionQuotaExceededHomeWarningLabel
+        is AIChatException.Offline -> AIChatExceptionOfflineHomeWarningLabel
+        is AIChatException.Blocked -> AIChatExceptionBlockedHomeWarningLabel
+        is AIChatException.Failed -> AIChatExceptionFailedHomeWarningLabel
     }
 
 /** Dialog title (3.12). Only the download case gets its own title. */

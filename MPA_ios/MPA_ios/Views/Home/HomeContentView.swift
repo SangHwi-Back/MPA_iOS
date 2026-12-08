@@ -101,13 +101,18 @@ struct HomeContentView: View {
             }, set: {
                 homeViewModel.isAlertPresented = $0
             }),
-            presenting: homeViewModel.warningReason
-        ) { reason in
-            if reason == .invalidKey {
+            presenting: homeViewModel.warningError
+        ) { error in
+            if error.reason == .invalidKey {
                 Button("키 확인", action: onConnectKey)
             }
             Button("확인") {}
                 .keyboardShortcut(.defaultAction)
+        } message: { error in
+            // A quota failure adds the wait and the help link under the line.
+            if let detail = error.homeAlertDetail {
+                Text(detail)
+            }
         }
         .alert(
             homeViewModel.aiStatus.unavailableReason?.homeAlertTitle ?? "",

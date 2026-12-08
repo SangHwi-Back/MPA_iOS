@@ -213,7 +213,7 @@ private func homePreviewModel(
     entries: [Journal],
     status: HomeAIStatus = .available(.appleIntelligence),
     isAlertPresented: Bool = false,
-    chatFailure: AIChatError.Reason? = nil
+    chatFailure: AIChatError? = nil
 ) -> HomeViewModel {
     let generator = StubHomeAIGenerator(delay: .seconds(3600))
     let model = HomeViewModel(
@@ -310,7 +310,7 @@ private func homeSidebarPreviewModel(entries: [Journal]) -> JournalViewModel {
 }
 
 #Preview("chatFailedQuota") {
-    HomePreviewHost(model: homePreviewModel(entries: homeFullSamples, chatFailure: .quotaExceeded))
+    HomePreviewHost(model: homePreviewModel(entries: homeFullSamples, chatFailure: .quotaExceeded(referenceURL: URL(string: "https://aistudio.google.com/docs/rate-limits"), retryDelay: 31_690)))
 }
 
 #Preview("chatFailedOffline") {
@@ -318,11 +318,11 @@ private func homeSidebarPreviewModel(entries: [Journal]) -> JournalViewModel {
 }
 
 #Preview("chatFailedBlocked") {
-    HomePreviewHost(model: homePreviewModel(entries: homeFullSamples, chatFailure: .blocked))
+    HomePreviewHost(model: homePreviewModel(entries: homeFullSamples, chatFailure: .blocked(body: "")))
 }
 
 #Preview("chatFailedFailed") {
-    HomePreviewHost(model: homePreviewModel(entries: homeFullSamples, chatFailure: .failed))
+    HomePreviewHost(model: homePreviewModel(entries: homeFullSamples, chatFailure: .failed(body: "")))
 }
 
 #Preview("keyErrorButtonTapped") {
@@ -334,7 +334,7 @@ private func homeSidebarPreviewModel(entries: [Journal]) -> JournalViewModel {
 }
 
 #Preview("tablet-chatFailedQuota", traits: .landscapeLeft) {
-    HomePreviewHost(model: homePreviewModel(entries: homeFullSamples, chatFailure: .quotaExceeded))
+    HomePreviewHost(model: homePreviewModel(entries: homeFullSamples, chatFailure: .quotaExceeded(referenceURL: URL(string: "https://aistudio.google.com/docs/rate-limits"), retryDelay: 31_690)))
 }
 
 #Preview("bubbleLongTap") {

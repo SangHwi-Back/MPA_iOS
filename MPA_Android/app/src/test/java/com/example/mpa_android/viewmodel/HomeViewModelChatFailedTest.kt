@@ -124,7 +124,7 @@ class HomeViewModelChatFailedTest {
         advanceUntilIdle()
 
         assertNull(state.chatFailure)
-        assertEquals(AIChatException.Reason.INVALID_KEY, state.warningReason)
+        assertEquals(AIChatException.Reason.INVALID_KEY, state.aiException)
         assertEquals(HomeAIPhase.Idle, state.advicePhase)
     }
 }

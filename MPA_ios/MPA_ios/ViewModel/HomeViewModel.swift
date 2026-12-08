@@ -41,7 +41,7 @@ final class HomeViewModel {
     private(set) var advicePhase: HomeAIPhase
     /// Why the last AI call on 오늘 failed (3.12). A call result: never saved,
     /// cleared by a success or a connection change. The last result wins when calls overlap.
-    private(set) var chatFailure: AIChatError.Reason?
+    private(set) var chatFailure: AIChatError?
     private(set) var promptPhase: HomeAIPhase
     private(set) var writingPrompt: String?
     private(set) var summaryPhase: HomeAIPhase
@@ -71,7 +71,7 @@ final class HomeViewModel {
         weeklySummary: AIText? = nil,
         isSummaryExpanded: Bool = false,
         isAlertPresented: Bool = false,
-        chatFailure: AIChatError.Reason? = nil,
+        chatFailure: AIChatError? = nil,
         calendar: Calendar = .current
     ) {
         self.repository = repository
@@ -95,9 +95,12 @@ final class HomeViewModel {
     // MARK: - Derived state
     
     /// What the warning button shows (3.12): a failed call first, then a rejected key. Nil for none or no AI.
-    var warningReason: AIChatError.Reason? {
+    var warningReason: AIChatError.Reason? { warningError?.reason }
+
+    /// The error behind `warningReason`, with what the provider sent. The alert reads its details (3.12).
+    var warningError: AIChatError? {
         if let chatFailure { return chatFailure }
-        if case .keyError = aiStatus { return .invalidKey }
+        if case .keyError = aiStatus { return .invalidKey(body: "") }
         return nil
     }
     
@@ -276,7 +279,7 @@ final class HomeViewModel {
     /// The device AI and unexpected errors count as a plain failure (3.12). A cancelled call says nothing.
     private func recordFailure(_ error: Error) {
         if error is CancellationError { return }
-        chatFailure = AIChatError.Reason(error)
+        chatFailure = error as? AIChatError ?? .failed(body: String(describing: error))
     }
     
     private func resetAI() {

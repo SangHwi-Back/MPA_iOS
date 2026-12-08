@@ -13,7 +13,6 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import okhttp3.Response
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -32,24 +31,19 @@ data class AIChatMessage(val role: Role, val content: String) {
 }
 
 sealed class AIChatException(val reason: Reason) : Exception(reason.name) {
+    /** 401/403, or Gemini's 400 API_KEY_INVALID. The connection should become KeyError. */
     data class InvalidKey(val body: String) : AIChatException(Reason.INVALID_KEY)
     /** [retryDelay] is in seconds. Both are null when the provider does not send them. */
     data class QuotaExceeded(val referenceUrl: URL?, val retryDelay: Long?) : AIChatException(Reason.QUOTA_EXCEEDED)
     class Offline(cause: IOException? = null) : AIChatException(Reason.OFFLINE) {
         init { cause?.let(::initCause) }
     }
+    /** The provider refused to answer for safety reasons. */
     data class Blocked(val body: String) : AIChatException(Reason.BLOCKED)
+    /** Server error, bad request, or a response without text. */
     data class Failed(val body: String) : AIChatException(Reason.FAILED)
-    enum class Reason {
-        /** 401/403, or Gemini's 400 API_KEY_INVALID. The connection should become KeyError. */
-        INVALID_KEY,
-        QUOTA_EXCEEDED,
-        OFFLINE,
-        /** The provider refused to answer for safety reasons. */
-        BLOCKED,
-        /** Server error, bad request, or a response without text. */
-        FAILED,
-    }
+
+    enum class Reason { INVALID_KEY, QUOTA_EXCEEDED, OFFLINE, BLOCKED, FAILED }
 }
 
 /** Sends a conversation and returns the reply text. Not streamed. */
@@ -106,7 +100,7 @@ class AIChatTransport(
                     code in 200..299 -> Outcome.Success(body)
                     code == 401 || code == 403 || code == 400 && body.contains("API_KEY_INVALID") ->
                         Outcome.Failure(AIChatException.InvalidKey(body), retryable = false)
-                    code == 429 -> Outcome.Failure(quotaExceeded(response), retryable = prevOutcome == null)
+                    code == 429 -> Outcome.Failure(quotaExceeded(body, response.header("Retry-After")), retryable = prevOutcome == null)
                     code in 500..599 -> Outcome.Failure(AIChatException.Failed(body), retryable = prevOutcome == null)
                     else -> Outcome.Failure(AIChatException.Failed(body), retryable = false)
                 }
@@ -118,24 +112,23 @@ class AIChatTransport(
 }
 
 /** Gemini puts the help link and the wait in `error.details`. Other providers only send `Retry-After`. */
-private fun quotaExceeded(response: Response): AIChatException.QuotaExceeded {
-    val details = response.getDetails() ?: JSONArray()
-    var retryDelay: Long? = null
+private fun quotaExceeded(body: String, retryAfter: String?): AIChatException.QuotaExceeded {
+    val details = getDetails(body) ?: JSONArray()
+    var retryDelay: Long? = retryAfter?.toLongOrNull()
     var referenceUrl: URL? = null
     for (i in 0 until details.length()) {
-        val detail = details.optJSONObject(i)
+        val detail = details.optJSONObject(i) ?: continue
         when (detail.optString("@type").substringAfterLast('.')) {
             "Help" -> referenceUrl = detail.getReferenceURL()
 
-            "RetryInfo" -> retryDelay = detail.getRetryDelay()
-                ?: response.header("Retry-After")?.toLongOrNull()
+            "RetryInfo" -> retryDelay = detail.getRetryDelay() ?: retryDelay
         }
     }
     return AIChatException.QuotaExceeded(referenceUrl, retryDelay)
 }
 
-private fun Response.getDetails() : JSONArray? =
-    runCatching { JSONObject(body?.string().orEmpty()).optJSONObject("error")?.optJSONArray("details") }.getOrNull()
+private fun getDetails(body: String): JSONArray? =
+    runCatching { JSONObject(body).optJSONObject("error")?.optJSONArray("details") }.getOrNull()
 private fun JSONObject.getReferenceURL(): URL? = optJSONArray("links")
     ?.optJSONObject(0)
     ?.optString("url")
@@ -144,7 +137,8 @@ private fun JSONObject.getReferenceURL(): URL? = optJSONArray("links")
     }
 private fun JSONObject.getRetryDelay(): Long? = optString("retryDelay")
     .removeSuffix("s")
-    .toLongOrNull()
+    .toDoubleOrNull()
+    ?.toLong()
 
 private val JSON = "application/json".toMediaType()
 
