@@ -20,6 +20,7 @@ final class JournalUITests: XCTestCase {
         // Recent searches live in UserDefaults and survive launches. The argument domain
         // overrides the stored value, so every test starts with none.
         app.launchArguments += ["-journal.recentSearches", "()"]
+        app.launchArguments += ["-uiTesting"]
         app.launch()
     }
 

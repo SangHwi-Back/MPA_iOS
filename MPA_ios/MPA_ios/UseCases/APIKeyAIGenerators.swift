@@ -70,6 +70,7 @@ private func reportingKeyRejection<T>(_ routing: AIRouting, _ body: () async thr
 // MARK: - Home
 
 /// Sends API key engines to the provider and the rest to the device generator.
+/// The key is used only when the caller asked for its engine, so a saved key is not called for an on-device request.
 struct RoutedHomeAIGenerator: HomeAIGenerating {
     let routing: AIRouting
     let lookup: AIJournalLookup
@@ -77,7 +78,7 @@ struct RoutedHomeAIGenerator: HomeAIGenerating {
     var now: @Sendable () -> Date = { .now }
 
     func advice(sourceIDs: [UUID], isShort: Bool, engine: AIEngine) async throws -> AIText {
-        guard case .apiKey(let client, let keyEngine) = await routing.route() else {
+        guard case .apiKey(let client, let keyEngine) = await routing.route(), keyEngine == engine else {
             return try await device.advice(sourceIDs: sourceIDs, isShort: isShort, engine: engine)
         }
         let sources = await lookup(sourceIDs)
@@ -91,7 +92,7 @@ struct RoutedHomeAIGenerator: HomeAIGenerating {
     }
 
     func writingPrompt(engine: AIEngine) async throws -> String {
-        guard case .apiKey(let client, _) = await routing.route() else {
+        guard case .apiKey(let client, let keyEngine) = await routing.route(), keyEngine == engine else {
             return try await device.writingPrompt(engine: engine)
         }
         let text = try await reportingKeyRejection(routing) {
@@ -101,7 +102,7 @@ struct RoutedHomeAIGenerator: HomeAIGenerating {
     }
 
     func weeklySummary(sourceIDs: [UUID], engine: AIEngine) async throws -> AIText {
-        guard case .apiKey(let client, let keyEngine) = await routing.route() else {
+        guard case .apiKey(let client, let keyEngine) = await routing.route(), keyEngine == engine else {
             return try await device.weeklySummary(sourceIDs: sourceIDs, engine: engine)
         }
         let sources = await lookup(sourceIDs)

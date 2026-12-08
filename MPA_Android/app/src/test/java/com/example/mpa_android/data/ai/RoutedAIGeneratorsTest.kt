@@ -80,10 +80,19 @@ class RoutedAIGeneratorsTest {
     }
 
     @Test
+    fun savedKeyIsNotCalledForOnDeviceEngine() = runTest {
+        val text = home(AIRoute.ApiKey(client, AIEngine.GEMINI_API_KEY))
+            .advice(listOf(a.id), isShort = false, engine = AIEngine.GEMINI_NANO)
+
+        assertEquals(AIEngine.GEMINI_NANO, text.engine)
+        assertTrue(client.received.isEmpty())
+    }
+
+    @Test
     fun adviceUsesKeyEngineAndSources() = runTest {
         client.reply = "  “오늘은 걸어 보는 건 어때요?”  "
         val text = home(AIRoute.ApiKey(client, AIEngine.GEMINI_API_KEY))
-            .advice(listOf(b.id, a.id), isShort = false, engine = AIEngine.GEMINI_NANO)
+            .advice(listOf(b.id, a.id), isShort = false, engine = AIEngine.GEMINI_API_KEY)
 
         assertEquals("오늘은 걸어 보는 건 어때요?", text.text)
         assertEquals(AIEngine.GEMINI_API_KEY, text.engine)

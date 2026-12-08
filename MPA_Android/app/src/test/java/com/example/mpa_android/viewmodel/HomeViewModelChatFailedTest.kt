@@ -63,8 +63,8 @@ class HomeViewModelChatFailedTest {
     private fun TestScope.open() {
         viewModel = HomeViewModel(ChatFakeRepository(listOf(chatJournal())), generator)
         advanceUntilIdle()
-        // The first auto load can run before uiState has the entries, so the cards are asked for here.
-        viewModel.load()
+        // Nothing is asked for until the connection is known.
+        viewModel.setAIStatus(HomeAIStatus.Available(AIEngine.GEMINI_NANO))
         advanceUntilIdle()
     }
 
@@ -74,7 +74,7 @@ class HomeViewModelChatFailedTest {
         generator.prompt = Result.failure(AIChatException.QuotaExceeded(null, null))
         open()
 
-        assertEquals(AIChatException.Reason.QUOTA_EXCEEDED, state.chatFailure)
+        assertEquals(AIChatException.Reason.QUOTA_EXCEEDED, state.chatFailure?.reason)
         assertEquals(HomeAIPhase.Failed, state.advicePhase)
     }
 
@@ -84,7 +84,7 @@ class HomeViewModelChatFailedTest {
         generator.prompt = Result.failure(IllegalStateException())
         open()
 
-        assertEquals(AIChatException.Reason.FAILED, state.chatFailure)
+        assertEquals(AIChatException.Reason.FAILED, state.chatFailure?.reason)
     }
 
     @Test
@@ -124,7 +124,7 @@ class HomeViewModelChatFailedTest {
         advanceUntilIdle()
 
         assertNull(state.chatFailure)
-        assertEquals(AIChatException.Reason.INVALID_KEY, state.aiException)
+        assertEquals(AIChatException.Reason.INVALID_KEY, state.aiException?.reason)
         assertEquals(HomeAIPhase.Idle, state.advicePhase)
     }
 }

@@ -42,7 +42,8 @@ struct MPA_iosApp: App {
                 ids.compactMap { id in
                     journalRepository.journals.first { $0.id == id }.map(AIJournalSource.init)
                 }
-            }
+            },
+            textStore: SwiftDataHomeAITextStore(context: Persistence.shared.container.mainContext)
         ))
         journalCommentGenerator = RoutedJournalCommentGenerator(routing: routing)
     }

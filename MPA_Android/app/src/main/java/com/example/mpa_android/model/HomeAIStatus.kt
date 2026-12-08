@@ -5,6 +5,8 @@ package com.example.mpa_android.model
  * Call results live in [com.example.mpa_android.viewmodel.HomeUiState.chatFailure].
  */
 sealed interface HomeAIStatus {
+    /** Settings have not reported the connection yet. Saved texts are shown, but nothing is asked for. */
+    data object Unknown : HomeAIStatus
     data class Available(override val engine: AIEngine) : HomeAIStatus
     /** API key mode whose key was rejected. Cards show "내 API 키를 확인해 주세요". */
     data class KeyError(override val engine: AIEngine) : HomeAIStatus

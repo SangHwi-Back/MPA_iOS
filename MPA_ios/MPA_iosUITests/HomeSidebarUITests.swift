@@ -17,6 +17,7 @@ final class HomeSidebarUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
         app = XCUIApplication()
+        app.launchArguments += ["-uiTesting"]
         app.launch()
     }
 

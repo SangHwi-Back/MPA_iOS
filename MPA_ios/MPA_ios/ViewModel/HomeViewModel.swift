@@ -23,11 +23,12 @@ final class HomeViewModel {
     /// Every stored journal. Read from the repository, so the screen follows adds and deletes on its own.
     var entries: [Journal] { repository.journals }
     var aiStatus: HomeAIStatus {
-        didSet { if oldValue != aiStatus { resetAI() } }
+        // The first report only says which AI to use. Nothing was asked for yet, so the shown texts stay.
+        didSet { if oldValue != aiStatus, oldValue != .unknown { resetAI() } }
     }
     var privacyLine: String? {
         switch aiStatus {
-        case .unavailable:
+        case .unavailable, .unknown:
             return nil
         case .available(let engine), .keyError(let engine):
             return engine.isOnDevice
@@ -55,17 +56,26 @@ final class HomeViewModel {
     
     private var adviceFailures = 0
     private var summaryFailures = 0
-    /// Entry ids the AI cards were last written for. See `invalidateIfEntriesChanged()`.
-    @ObservationIgnored private var knownEntryIDs: [UUID]
+    /// The last text of each card as stored. Read once at start, then kept in step with the store.
+    @ObservationIgnored private var saved: [HomeAITextKind: AIText]
+    @ObservationIgnored private let textStore: any HomeAITextStoring
+    /// The entries the shown advice and summary were asked for. See `showSaved()`.
+    @ObservationIgnored private var adviceSources: [UUID]?
+    @ObservationIgnored private var summarySources: [UUID]?
+    /// Counts the calls of each card, so a result that a newer call or a reset overtook is dropped.
+    @ObservationIgnored private var adviceCall = 0
+    @ObservationIgnored private var promptCall = 0
+    @ObservationIgnored private var summaryCall = 0
     @ObservationIgnored private let repository: any JournalRepository
     private let generator: any HomeAIGenerating
     let calendar: Calendar
     
     init(
         repository: any JournalRepository,
-        aiStatus: HomeAIStatus = .available(.appleIntelligence),
+        aiStatus: HomeAIStatus = .unknown,
         now: Date = .now,
         keywordGenerator: any HomeAIGenerating = StubHomeAIGenerator(),
+        textStore: (any HomeAITextStoring)? = nil,
         advice: AIText? = nil,
         writingPrompt: String? = nil,
         weeklySummary: AIText? = nil,
@@ -75,7 +85,9 @@ final class HomeViewModel {
         calendar: Calendar = .current
     ) {
         self.repository = repository
-        self.knownEntryIDs = repository.journals.map(\.id)
+        let textStore = textStore ?? InMemoryHomeAITextStore()
+        self.textStore = textStore
+        self.saved = textStore.all()
         self.aiStatus = aiStatus
         self.now = now
         self.generator = keywordGenerator
@@ -90,6 +102,9 @@ final class HomeViewModel {
         self.isSummaryExpanded = isSummaryExpanded
         self.isAlertPresented = isAlertPresented
         self.chatFailure = chatFailure
+        // Texts given here were written for the entries given here.
+        if advice != nil { adviceSources = adviceSourceIDs }
+        if weeklySummary != nil { summarySources = thisWeekEntries.map(\.id) }
     }
     
     // MARK: - Derived state
@@ -180,11 +195,11 @@ final class HomeViewModel {
     
     // MARK: - Loading
     
-    /// Starts every AI card the current layout shows that has nothing yet.
+    /// Shows the saved texts that still fit, then starts every AI card the current layout shows that has nothing yet.
     /// Call again whenever the entries change (the view runs it in `.task(id:)` keyed on the entry ids).
     func load() async {
-        invalidateIfEntriesChanged()
-        guard aiStatus.isAvailable, !entries.isEmpty else { return }
+        showSaved()
+        guard aiStatus != .unknown, aiStatus.isAvailable, !entries.isEmpty else { return }
         async let advice: Void = loadAdviceIfNeeded()
         async let prompt: Void = loadPromptIfNeeded()
         async let summary: Void = loadSummaryIfNeeded()
@@ -210,17 +225,24 @@ final class HomeViewModel {
         // The help card and the key error card replace the advice, so nothing is asked for (3.3, Part B).
         guard !isSensitive, !isKeyError, let engine = aiStatus.engine else { return }
         advicePhase = .loading
+        adviceSources = adviceSourceIDs
+        adviceCall += 1
+        let call = adviceCall
         do {
             let text = try await generator.advice(
                 sourceIDs: adviceSourceIDs,
                 isShort: entries.count < Self.principleThreshold,
                 engine: engine
             )
+            guard call == adviceCall else { return }
             adviceFailures = 0
             revealsAdviceByWord = true
             advicePhase = .loaded(text)
             chatFailure = nil
+            remember(text, for: .advice)
         } catch {
+            guard call == adviceCall else { return }
+            if error is CancellationError { advicePhase = .idle; return }
             recordFailure(error)
             adviceFailures += 1
             advicePhase = adviceFailures >= Self.maxFailures ? .resting : .failed
@@ -244,18 +266,26 @@ final class HomeViewModel {
         text.feedback = text.feedback == feedback ? nil : feedback
         revealsAdviceByWord = false
         advicePhase = .loaded(text)
+        remember(text, for: .advice)
     }
     
     /// "다른 질문": only the question is regenerated (3.6).
     func nextPrompt() async {
         guard let engine = aiStatus.engine else { return }
         promptPhase = .loading
+        promptCall += 1
+        let call = promptCall
         do {
             let prompt = try await generator.writingPrompt(engine: engine)
+            guard call == promptCall else { return }
+            let text = AIText(text: prompt, engine: engine, generatedAt: .now, sourceJournalIDs: [], feedback: nil)
             writingPrompt = prompt
-            promptPhase = .loaded(AIText(text: prompt, engine: engine, generatedAt: .now, sourceJournalIDs: [], feedback: nil))
+            promptPhase = .loaded(text)
             chatFailure = nil
+            remember(text, for: .prompt)
         } catch {
+            guard call == promptCall else { return }
+            if error is CancellationError { promptPhase = writingPrompt == nil ? .idle : promptPhase; return }
             recordFailure(error)
             promptPhase = writingPrompt == nil ? .failed : promptPhase
         }
@@ -264,12 +294,20 @@ final class HomeViewModel {
     func generateSummary() async {
         guard !isKeyError, let engine = aiStatus.engine else { return }
         summaryPhase = .loading
+        let sourceIDs = thisWeekEntries.map(\.id)
+        summarySources = sourceIDs
+        summaryCall += 1
+        let call = summaryCall
         do {
-            let text = try await generator.weeklySummary(sourceIDs: thisWeekEntries.map(\.id), engine: engine)
+            let text = try await generator.weeklySummary(sourceIDs: sourceIDs, engine: engine)
+            guard call == summaryCall else { return }
             summaryFailures = 0
             summaryPhase = .loaded(text)
             chatFailure = nil
+            remember(text, for: .summary)
         } catch {
+            guard call == summaryCall else { return }
+            if error is CancellationError { summaryPhase = .idle; return }
             recordFailure(error)
             summaryFailures += 1
             summaryPhase = summaryFailures >= Self.maxFailures ? .resting : .failed
@@ -290,15 +328,52 @@ final class HomeViewModel {
         writingPrompt = nil
         adviceFailures = 0
         summaryFailures = 0
+        // Calls still running belong to the old connection, so their results are dropped.
+        adviceCall += 1
+        promptCall += 1
+        summaryCall += 1
     }
     
-    /// New or deleted entries change the sources and the progress state, so the advice is written again.
-    private func invalidateIfEntriesChanged() {
-        let ids = entries.map(\.id)
-        guard ids != knownEntryIDs else { return }
-        knownEntryIDs = ids
-        if case .loaded = advicePhase { advicePhase = .idle }
-        if case .loaded = summaryPhase { summaryPhase = .idle }
+    /// Drops a shown text whose entries changed, and fills a card that has nothing with its saved text.
+    private func showSaved() {
+        guard !entries.isEmpty else { return }
+        let summaryIDs = thisWeekEntries.map(\.id)
+        
+        if case .loaded = advicePhase, adviceSources != adviceSourceIDs { advicePhase = .idle }
+        if advicePhase == .idle, let text = fitting(.advice) {
+            revealsAdviceByWord = false
+            advicePhase = .loaded(text)
+            adviceSources = adviceSourceIDs
+        }
+        if promptPhase == .idle, let text = fitting(.prompt) {
+            writingPrompt = text.text
+            promptPhase = .loaded(text)
+        }
+        if case .loaded = summaryPhase, summarySources != summaryIDs { summaryPhase = .idle }
+        if summaryPhase == .idle, let text = fitting(.summary) {
+            summaryPhase = .loaded(text)
+            summarySources = summaryIDs
+        }
+    }
+    
+    /// The saved text of a card when it can be shown again instead of asking: written by the AI in use,
+    /// today for the advice and the question, and for the same entries for the advice and the summary.
+    private func fitting(_ kind: HomeAITextKind) -> AIText? {
+        guard let text = saved[kind] else { return nil }
+        if let engine = aiStatus.engine, text.engine != engine { return nil }
+        let isToday = calendar.isDate(text.generatedAt, inSameDayAs: now)
+        let sources = Set(text.sourceJournalIDs)
+        switch kind {
+        case .advice: return isToday && sources == Set(adviceSourceIDs) ? text : nil
+        case .prompt: return isToday ? text : nil
+        case .summary: return !sources.isEmpty && sources == Set(thisWeekEntries.map(\.id)) ? text : nil
+        }
+    }
+    
+    /// Replaces the stored text of a card, so the next launch shows it without asking again.
+    private func remember(_ text: AIText, for kind: HomeAITextKind) {
+        saved[kind] = text
+        textStore.save(text, for: kind)
     }
     
     // MARK: - Pure helpers

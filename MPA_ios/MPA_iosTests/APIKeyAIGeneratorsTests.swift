@@ -83,10 +83,18 @@ final class APIKeyAIGeneratorsTests: XCTestCase {
         XCTAssertTrue(client.received.isEmpty)
     }
 
+    func testSavedKeyIsNotCalledForOnDeviceEngine() async throws {
+        let text = try await home(.apiKey(client, .geminiAPIKey))
+            .advice(sourceIDs: [a.id], isShort: false, engine: .appleIntelligence)
+
+        XCTAssertEqual(text.engine, .appleIntelligence)
+        XCTAssertTrue(client.received.isEmpty)
+    }
+
     func testAdviceUsesKeyEngineAndSources() async throws {
         client.reply = "  “오늘은 걸어 보는 건 어때요?”  "
         let text = try await home(.apiKey(client, .geminiAPIKey))
-            .advice(sourceIDs: [b.id, a.id], isShort: false, engine: .appleIntelligence)
+            .advice(sourceIDs: [b.id, a.id], isShort: false, engine: .geminiAPIKey)
 
         XCTAssertEqual(text.text, "오늘은 걸어 보는 건 어때요?")
         XCTAssertEqual(text.engine, .geminiAPIKey)

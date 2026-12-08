@@ -11,6 +11,8 @@ import Foundation
 /// The connection layer on 오늘: what AI the cards can use (Part A 2, Part B 2). Comes from settings only.
 /// Call results live in `HomeViewModel.chatFailure`.
 enum HomeAIStatus: Equatable {
+    /// Settings have not reported the connection yet. Saved texts are shown, but nothing is asked for.
+    case unknown
     case available(AIEngine)
     /// API key mode whose key was rejected. Cards show "내 API 키를 확인해 주세요".
     case keyError(AIEngine)
@@ -40,7 +42,7 @@ enum HomeAIStatus: Equatable {
     var engine: AIEngine? {
         switch self {
         case .available(let engine), .keyError(let engine): return engine
-        case .unavailable: return nil
+        case .unavailable, .unknown: return nil
         }
     }
 

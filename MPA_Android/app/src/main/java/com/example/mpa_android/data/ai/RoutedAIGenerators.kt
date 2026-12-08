@@ -73,6 +73,10 @@ fun interface AIJournalLookup {
 
 private suspend fun AIRouteProvider.resolve(): AIRoute = withContext(Dispatchers.IO) { current() }
 
+/** The key route, when it is the one [engine] names. */
+private suspend fun AIRouteProvider.apiKey(engine: AIEngine): AIRoute.ApiKey? =
+    (resolve() as? AIRoute.ApiKey)?.takeIf { it.engine == engine }
+
 /** Runs the call and reports an invalid key before passing the error on. Over quota is a call result, not a key error. */
 private suspend fun <T> AIKeyRejections.reporting(block: suspend () -> T): T = try {
     block()
@@ -83,7 +87,10 @@ private suspend fun <T> AIKeyRejections.reporting(block: suspend () -> T): T = t
 
 // ---- Home ----
 
-/** Sends API key engines to the provider and the rest to the device generator. */
+/**
+ * Sends API key engines to the provider and the rest to the device generator.
+ * The key is used only when the caller asked for its engine, so a saved key is not called for an on-device request.
+ */
 class RoutedHomeAIGenerator(
     private val route: AIRouteProvider,
     private val rejections: AIKeyRejections,
@@ -93,19 +100,19 @@ class RoutedHomeAIGenerator(
 ) : HomeAIGenerator {
 
     override suspend fun advice(sourceIds: List<Uuid>, isShort: Boolean, engine: AIEngine): AIText {
-        val target = route.resolve() as? AIRoute.ApiKey ?: return device.advice(sourceIds, isShort, engine)
+        val target = route.apiKey(engine) ?: return device.advice(sourceIds, isShort, engine)
         val sources = lookup.sources(sourceIds)
         val text = rejections.reporting { target.client.chat(AIPrompts.advice(sources, isShort)) }
         return AIText(AIPrompts.clean(text), target.engine, now(), sources.map { it.id })
     }
 
     override suspend fun writingPrompt(engine: AIEngine): String {
-        val target = route.resolve() as? AIRoute.ApiKey ?: return device.writingPrompt(engine)
+        val target = route.apiKey(engine) ?: return device.writingPrompt(engine)
         return AIPrompts.clean(rejections.reporting { target.client.chat(AIPrompts.writingPrompt()) })
     }
 
     override suspend fun weeklySummary(sourceIds: List<Uuid>, engine: AIEngine): AIText {
-        val target = route.resolve() as? AIRoute.ApiKey ?: return device.weeklySummary(sourceIds, engine)
+        val target = route.apiKey(engine) ?: return device.weeklySummary(sourceIds, engine)
         val sources = lookup.sources(sourceIds)
         val text = rejections.reporting { target.client.chat(AIPrompts.weeklySummary(sources)) }
         return AIText(AIPrompts.clean(text), target.engine, now(), sources.map { it.id })
