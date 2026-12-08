@@ -129,7 +129,8 @@ final class APIKeyAIGeneratorsTests: XCTestCase {
         client.reply = "오늘 가장 오래 머문 생각은 무엇이었나요?\n"
         let generator = RoutedHomeAIGenerator(
             routing: routing(.apiKey(client, .openAIAPIKey)),
-            lookup: { _ in lookups.value += 1; return [] }
+            lookup: { _ in lookups.value += 1; return [] },
+            device: StubHomeAIGenerator()
         )
         let prompt = try await generator.writingPrompt(engine: .openAIAPIKey)
 

@@ -6,11 +6,12 @@ import com.example.mpa_android.data.ai.AIJournalLookup
 import com.example.mpa_android.data.ai.AIKeyRejections
 import com.example.mpa_android.data.ai.AIJournalSource
 import com.example.mpa_android.data.ai.AIConnectionRepository
+import com.example.mpa_android.data.ai.GeminiNanoHomeAIGenerator
 import com.example.mpa_android.data.ai.RoutedHomeAIGenerator
 import com.example.mpa_android.data.ai.AIRouteProvider
 import com.example.mpa_android.data.JournalRepository
 import com.example.mpa_android.model.HomeAIGenerator
-import com.example.mpa_android.model.StubHomeAIGenerator
+import com.google.mlkit.genai.prompt.GenerativeModel
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -21,7 +22,7 @@ import kotlinx.coroutines.flow.first
 @InstallIn(SingletonComponent::class)
 object HomeModule {
 
-    /** API key mode goes to the provider; Gemini Nano is not integrated yet, so the device side is the stub. */
+    /** API key mode goes to the provider; the device side is Gemini Nano. */
     @Provides
     fun provideAIRouteProvider(repository: AIConnectionRepository): AIRouteProvider = repository
 
@@ -34,6 +35,11 @@ object HomeModule {
     }
 
     @Provides
-    fun provideHomeAIGenerator(route: AIRouteProvider, rejections: AIKeyRejections, lookup: AIJournalLookup): HomeAIGenerator =
-        RoutedHomeAIGenerator(route, rejections, lookup, StubHomeAIGenerator())
+    fun provideHomeAIGenerator(
+        route: AIRouteProvider,
+        rejections: AIKeyRejections,
+        lookup: AIJournalLookup,
+        model: GenerativeModel,
+    ): HomeAIGenerator =
+        RoutedHomeAIGenerator(route, rejections, lookup, GeminiNanoHomeAIGenerator(lookup, model))
 }

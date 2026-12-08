@@ -34,15 +34,18 @@ struct MPA_iosApp: App {
                 device: FoundationModelsJournalKeywordGenerator()
             )
         ))
+        let lookup: AIJournalLookup = { [journalRepository] ids in
+            ids.compactMap { id in
+                journalRepository.journals.first { $0.id == id }.map(AIJournalSource.init)
+            }
+        }
         _homeViewModel = State(initialValue: HomeViewModel(
             repository: journalRepository,
             keywordGenerator: RoutedHomeAIGenerator(
-                routing: routing
-            ) { [journalRepository] ids in
-                ids.compactMap { id in
-                    journalRepository.journals.first { $0.id == id }.map(AIJournalSource.init)
-                }
-            },
+                routing: routing,
+                lookup: lookup,
+                device: FoundationModelsHomeAIGenerator(lookup: lookup)
+            ),
             textStore: SwiftDataHomeAITextStore(context: Persistence.shared.container.mainContext)
         ))
         journalCommentGenerator = RoutedJournalCommentGenerator(routing: routing)

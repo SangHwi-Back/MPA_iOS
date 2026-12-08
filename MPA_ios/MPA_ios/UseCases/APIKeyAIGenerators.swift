@@ -74,7 +74,7 @@ private func reportingKeyRejection<T>(_ routing: AIRouting, _ body: () async thr
 struct RoutedHomeAIGenerator: HomeAIGenerating {
     let routing: AIRouting
     let lookup: AIJournalLookup
-    var device: any HomeAIGenerating = StubHomeAIGenerator()
+    let device: any HomeAIGenerating
     var now: @Sendable () -> Date = { .now }
 
     func advice(sourceIDs: [UUID], isShort: Bool, engine: AIEngine) async throws -> AIText {
