@@ -75,7 +75,7 @@ enum JournalSensitiveContent {
 
 // MARK: - Failure lines (journal 3.3)
 
-extension Optional where Wrapped == AIChatError {
+extension Optional where Wrapped == AIChatError.Reason {
     /// The keyword failure line (3.3, 3.11). Nil is a failure whose reason is not known any more.
     var keywordFailureMessage: String {
         switch self {
@@ -99,9 +99,9 @@ extension Optional where Wrapped == AIChatError {
     }
 }
 
-extension AIChatError {
+extension AIChatError.Reason {
     /// The device AI and unexpected errors count as a plain failure (3.3).
     init(_ error: Error) {
-        self = error as? AIChatError ?? .failed
+        self = (error as? AIChatError)?.reason ?? .failed
     }
 }

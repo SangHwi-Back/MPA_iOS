@@ -143,7 +143,7 @@ final class JournalDetailViewModelTests: XCTestCase {
     }
 
     func testCommentFailureKeepsReason() async {
-        generator.result = .failure(AIChatError.quotaExceeded)
+        generator.result = .failure(AIChatError.quotaExceeded(referenceURL: nil, retryDelay: nil))
         let sut = makeSUT(journal())
 
         await sut.toggleComment()

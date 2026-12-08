@@ -44,7 +44,7 @@ final class JournalDetailViewModel {
     var isCommentExpanded: Bool
     private(set) var commentPhase: CommentPhase
     /// Why the last AI comment request failed (3.8). A call result: never stored.
-    private(set) var commentFailure: AIChatError?
+    private(set) var commentFailure: AIChatError.Reason?
     /// True only right after a fresh generation, so the text fades in word by word once.
     private(set) var revealsCommentByWord = false
     /// The keyword whose sheet is open.
@@ -113,7 +113,7 @@ final class JournalDetailViewModel {
             revealsCommentByWord = true
             commentPhase = .loaded(comment)
         } catch {
-            commentFailure = AIChatError(error)
+            commentFailure = AIChatError.Reason(error)
             commentPhase = .failed
         }
     }

@@ -43,7 +43,7 @@ final class HomeViewModelChatFailureTests: XCTestCase {
 
     func testQuotaFailureSetsChatFailure() async {
         let generator = ChatFakeGenerator()
-        generator.error = AIChatError.quotaExceeded
+        generator.error = AIChatError.quotaExceeded(referenceURL: nil, retryDelay: nil)
         let sut = model(generator)
 
         await sut.generateAdvice()
@@ -78,7 +78,7 @@ final class HomeViewModelChatFailureTests: XCTestCase {
 
     func testConnectionChangeClearsFailure() async {
         let generator = ChatFakeGenerator()
-        generator.error = AIChatError.quotaExceeded
+        generator.error = AIChatError.quotaExceeded(referenceURL: nil, retryDelay: nil)
         let sut = model(generator)
 
         await sut.generateAdvice()

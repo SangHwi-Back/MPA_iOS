@@ -25,7 +25,7 @@ struct JournalEditorView: View {
     @State private var draftKeywords: [JournalKeyword]?
     @State private var isReloadingKeywords = false
     /// Why the last reload failed (3.11). Nil while there is no failure.
-    @State private var keywordReloadFailure: AIChatError?
+    @State private var keywordReloadFailure: AIChatError.Reason?
     @State private var isDiscardAlertPresented = false
     
     @Environment(JournalViewModel.self) private var journalViewModel
@@ -192,7 +192,7 @@ struct JournalEditorView: View {
         do {
             draftKeywords = try await journalViewModel.keywords(title: title, body: bodyText)
         } catch {
-            keywordReloadFailure = AIChatError(error)
+            keywordReloadFailure = AIChatError.Reason(error)
         }
         isReloadingKeywords = false
     }

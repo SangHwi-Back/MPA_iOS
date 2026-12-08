@@ -120,7 +120,7 @@ class JournalKeywordTest {
         val repository = KeywordFakeRepository(listOf(entry()))
         val updater = JournalKeywordUpdater(
             repository,
-            { _, _ -> throw AIChatException(AIChatException.Reason.OFFLINE) },
+            { _, _ -> throw AIChatException.Offline() },
             this,
         )
 
@@ -178,7 +178,7 @@ class JournalKeywordTest {
         val reports = mutableListOf<Unit>()
         val job = launch(UnconfinedTestDispatcher(testScheduler)) { rejections.events.collect { reports += it } }
         val generator = RoutedJournalKeywordGenerator(
-            { AIRoute.ApiKey({ throw AIChatException(AIChatException.Reason.INVALID_KEY) }, AIEngine.GEMINI_API_KEY) },
+            { AIRoute.ApiKey({ throw AIChatException.InvalidKey("") }, AIEngine.GEMINI_API_KEY) },
             rejections,
             { _, _ -> emptyList() },
         )

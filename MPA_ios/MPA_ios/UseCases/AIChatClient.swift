@@ -23,13 +23,29 @@ struct AIChatMessage: Equatable, Sendable {
 
 enum AIChatError: Error, Equatable {
     /// 401/403, or Gemini's 400 API_KEY_INVALID. The connection should become `keyError`.
-    case invalidKey
-    case quotaExceeded
+    case invalidKey(body: String)
+    /// `retryDelay` is in seconds. Both are nil when the provider does not send them.
+    case quotaExceeded(referenceURL: URL?, retryDelay: TimeInterval?)
     case offline
     /// The provider refused to answer for safety reasons.
-    case blocked
+    case blocked(body: String)
     /// Server error, bad request, or a response without text.
-    case failed
+    case failed(body: String)
+
+    /// The kind of failure, without the details of one response.
+    enum Reason: Equatable, Sendable {
+        case invalidKey, quotaExceeded, offline, blocked, failed
+    }
+
+    var reason: Reason {
+        switch self {
+        case .invalidKey: return .invalidKey
+        case .quotaExceeded: return .quotaExceeded
+        case .offline: return .offline
+        case .blocked: return .blocked
+        case .failed: return .failed
+        }
+    }
 }
 
 /// Sends a conversation and returns the reply text. Not streamed.
@@ -93,16 +109,58 @@ struct AIChatTransport: Sendable {
             try Task.checkCancellation()
             return .failure(.offline, retryable: false)
         }
-        guard let http = response as? HTTPURLResponse else { return .failure(.failed, retryable: false) }
+        let body = String(decoding: data, as: UTF8.self)
+        guard let http = response as? HTTPURLResponse else { return .failure(.failed(body: body), retryable: false) }
         switch http.statusCode {
         case 200..<300: return .success(data)
-        case 401, 403: return .failure(.invalidKey, retryable: false)
-        case 400 where String(decoding: data, as: UTF8.self).contains("API_KEY_INVALID"):
-            return .failure(.invalidKey, retryable: false)
-        case 429: return .failure(.quotaExceeded, retryable: true)
-        case 500...: return .failure(.failed, retryable: true)
-        default: return .failure(.failed, retryable: false)
+        case 401, 403: return .failure(.invalidKey(body: body), retryable: false)
+        case 400 where body.contains("API_KEY_INVALID"):
+            return .failure(.invalidKey(body: body), retryable: false)
+        case 429:
+            return .failure(quotaExceeded(data, retryAfter: http.value(forHTTPHeaderField: "Retry-After")), retryable: true)
+        case 500...: return .failure(.failed(body: body), retryable: true)
+        default: return .failure(.failed(body: body), retryable: false)
         }
+    }
+
+    /// Gemini puts the help link and the wait in `error.details`. Other providers only send `Retry-After`.
+    private func quotaExceeded(_ data: Data, retryAfter: String?) -> AIChatError {
+        let details = (try? JSONDecoder().decode(QuotaResponse.self, from: data))?.error?.details ?? []
+        var referenceURL: URL?
+        var retryDelay = retryAfter.flatMap { TimeInterval($0) }
+        for detail in details {
+            switch detail.type?.split(separator: ".").last {
+            case "Help":
+                referenceURL = detail.links?.first?.url.flatMap { URL(string: $0) }
+            case "RetryInfo":
+                // "31690s"
+                let text = detail.retryDelay ?? ""
+                retryDelay = TimeInterval(text.hasSuffix("s") ? String(text.dropLast()) : text) ?? retryDelay
+            default:
+                break
+            }
+        }
+        return .quotaExceeded(referenceURL: referenceURL, retryDelay: retryDelay)
+    }
+
+    private struct QuotaResponse: Decodable {
+        struct Failure: Decodable {
+            var details: [Detail]?
+        }
+        struct Detail: Decodable {
+            struct Link: Decodable {
+                var url: String?
+            }
+            var type: String?
+            var links: [Link]?
+            var retryDelay: String?
+
+            enum CodingKeys: String, CodingKey {
+                case type = "@type"
+                case links, retryDelay
+            }
+        }
+        var error: Failure?
     }
 }
 
@@ -123,12 +181,13 @@ struct GeminiChatClient: AIChatClient {
 
     func chat(_ messages: [AIChatMessage]) async throws -> String {
         let data = try await transport.send(try request(messages))
-        guard let response = try? JSONDecoder().decode(Response.self, from: data) else { throw AIChatError.failed }
-        if response.promptFeedback?.blockReason != nil { throw AIChatError.blocked }
-        guard let candidate = response.candidates?.first else { throw AIChatError.failed }
-        if candidate.finishReason == "SAFETY" { throw AIChatError.blocked }
+        let body = String(decoding: data, as: UTF8.self)
+        guard let response = try? JSONDecoder().decode(Response.self, from: data) else { throw AIChatError.failed(body: body) }
+        if response.promptFeedback?.blockReason != nil { throw AIChatError.blocked(body: body) }
+        guard let candidate = response.candidates?.first else { throw AIChatError.failed(body: body) }
+        if candidate.finishReason == "SAFETY" { throw AIChatError.blocked(body: body) }
         let text = (candidate.content?.parts ?? []).compactMap(\.text).joined()
-        guard !text.isEmpty else { throw AIChatError.failed }
+        guard !text.isEmpty else { throw AIChatError.failed(body: body) }
         return text
     }
 
@@ -193,10 +252,11 @@ struct OpenAIChatClient: AIChatClient {
 
     func chat(_ messages: [AIChatMessage]) async throws -> String {
         let data = try await transport.send(try request(messages))
+        let body = String(decoding: data, as: UTF8.self)
         guard let response = try? JSONDecoder().decode(Response.self, from: data),
-              let choice = response.choices.first else { throw AIChatError.failed }
-        if choice.finishReason == "content_filter" || choice.message.refusal != nil { throw AIChatError.blocked }
-        guard let text = choice.message.content, !text.isEmpty else { throw AIChatError.failed }
+              let choice = response.choices.first else { throw AIChatError.failed(body: body) }
+        if choice.finishReason == "content_filter" || choice.message.refusal != nil { throw AIChatError.blocked(body: body) }
+        guard let text = choice.message.content, !text.isEmpty else { throw AIChatError.failed(body: body) }
         return text
     }
 

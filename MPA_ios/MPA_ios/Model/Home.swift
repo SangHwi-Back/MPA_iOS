@@ -140,7 +140,7 @@ enum HomeAIError: Error {
 }
 
 /// Writes the AI texts on 오늘.
-extension AIChatError {
+extension AIChatError.Reason {
     /// One line in the warning alert of a failed call (3.12). The response body is never read, so no retry time.
     var homeAlertMessage: String {
         switch self {

@@ -13,9 +13,11 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import java.net.URL
 import kotlin.time.Duration.Companion.milliseconds
 
 /** One turn of a conversation, in the shape of Ollama's /api/chat. */
@@ -29,7 +31,15 @@ data class AIChatMessage(val role: Role, val content: String) {
     }
 }
 
-class AIChatException(val reason: Reason) : Exception(reason.name) {
+sealed class AIChatException(val reason: Reason) : Exception(reason.name) {
+    data class InvalidKey(val body: String) : AIChatException(Reason.INVALID_KEY)
+    /** [retryDelay] is in seconds. Both are null when the provider does not send them. */
+    data class QuotaExceeded(val referenceUrl: URL?, val retryDelay: Long?) : AIChatException(Reason.QUOTA_EXCEEDED)
+    class Offline(cause: IOException? = null) : AIChatException(Reason.OFFLINE) {
+        init { cause?.let(::initCause) }
+    }
+    data class Blocked(val body: String) : AIChatException(Reason.BLOCKED)
+    data class Failed(val body: String) : AIChatException(Reason.FAILED)
     enum class Reason {
         /** 401/403, or Gemini's 400 API_KEY_INVALID. The connection should become KeyError. */
         INVALID_KEY,
@@ -70,23 +80,24 @@ class AIChatTransport(
     private val client = client.newBuilder().callTimeout(60, TimeUnit.SECONDS).build()
 
     suspend fun send(request: Request): String {
-        when (val first = sendOnce(request)) {
+        val first = sendOnce(request)
+        when (first) {
             is Outcome.Success -> return first.body
-            is Outcome.Failure -> if (!first.retryable) throw AIChatException(first.reason)
+            is Outcome.Failure -> if (!first.retryable) throw first.error
         }
         delay(retryDelayMillis.milliseconds)
-        when (val second = sendOnce(request)) {
+        when (val second = sendOnce(request, first)) {
             is Outcome.Success -> return second.body
-            is Outcome.Failure -> throw AIChatException(second.reason)
+            is Outcome.Failure -> throw second.error
         }
     }
 
     private sealed interface Outcome {
         data class Success(val body: String) : Outcome
-        data class Failure(val reason: AIChatException.Reason, val retryable: Boolean) : Outcome
+        data class Failure(val error: AIChatException, val retryable: Boolean) : Outcome
     }
 
-    private suspend fun sendOnce(request: Request): Outcome = withContext(Dispatchers.IO) {
+    private suspend fun sendOnce(request: Request, prevOutcome: Outcome? = null): Outcome = withContext(Dispatchers.IO) {
         try {
             client.newCall(request).execute().use { response ->
                 val body = response.body?.string().orEmpty()
@@ -94,24 +105,53 @@ class AIChatTransport(
                 when {
                     code in 200..299 -> Outcome.Success(body)
                     code == 401 || code == 403 || code == 400 && body.contains("API_KEY_INVALID") ->
-                        Outcome.Failure(AIChatException.Reason.INVALID_KEY, retryable = false)
-                    code == 429 -> Outcome.Failure(AIChatException.Reason.QUOTA_EXCEEDED, retryable = true)
-                    code in 500..599 -> Outcome.Failure(AIChatException.Reason.FAILED, retryable = true)
-                    else -> Outcome.Failure(AIChatException.Reason.FAILED, retryable = false)
+                        Outcome.Failure(AIChatException.InvalidKey(body), retryable = false)
+                    code == 429 -> Outcome.Failure(quotaExceeded(response), retryable = prevOutcome == null)
+                    code in 500..599 -> Outcome.Failure(AIChatException.Failed(body), retryable = prevOutcome == null)
+                    else -> Outcome.Failure(AIChatException.Failed(body), retryable = false)
                 }
             }
         } catch (e: IOException) {
-            Outcome.Failure(AIChatException.Reason.OFFLINE, retryable = false)
+            Outcome.Failure(AIChatException.Offline(e), retryable = false)
         }
     }
 }
 
+/** Gemini puts the help link and the wait in `error.details`. Other providers only send `Retry-After`. */
+private fun quotaExceeded(response: Response): AIChatException.QuotaExceeded {
+    val details = response.getDetails() ?: JSONArray()
+    var retryDelay: Long? = null
+    var referenceUrl: URL? = null
+    for (i in 0 until details.length()) {
+        val detail = details.optJSONObject(i)
+        when (detail.optString("@type").substringAfterLast('.')) {
+            "Help" -> referenceUrl = detail.getReferenceURL()
+
+            "RetryInfo" -> retryDelay = detail.getRetryDelay()
+                ?: response.header("Retry-After")?.toLongOrNull()
+        }
+    }
+    return AIChatException.QuotaExceeded(referenceUrl, retryDelay)
+}
+
+private fun Response.getDetails() : JSONArray? =
+    runCatching { JSONObject(body?.string().orEmpty()).optJSONObject("error")?.optJSONArray("details") }.getOrNull()
+private fun JSONObject.getReferenceURL(): URL? = optJSONArray("links")
+    ?.optJSONObject(0)
+    ?.optString("url")
+    ?.let {
+        runCatching { URL(it) }.getOrNull()
+    }
+private fun JSONObject.getRetryDelay(): Long? = optString("retryDelay")
+    .removeSuffix("s")
+    .toLongOrNull()
+
 private val JSON = "application/json".toMediaType()
 
-private inline fun <T> parse(block: () -> T): T = try {
+private inline fun <T> parse(body: String, block: () -> T): T = try {
     block()
 } catch (e: JSONException) {
-    throw AIChatException(AIChatException.Reason.FAILED)
+    throw AIChatException.Failed(body)
 }
 
 // ---- Gemini ----
@@ -129,19 +169,19 @@ class GeminiChatClient(
 
     override suspend fun chat(messages: List<AIChatMessage>): String {
         val body = transport.send(request(messages))
-        return parse {
+        return parse(body) {
             val json = JSONObject(body)
             if (json.optJSONObject("promptFeedback")?.has("blockReason") == true) {
-                throw AIChatException(AIChatException.Reason.BLOCKED)
+                throw AIChatException.Blocked(body)
             }
             val candidate = json.optJSONArray("candidates")?.optJSONObject(0)
-                ?: throw AIChatException(AIChatException.Reason.FAILED)
+                ?: throw AIChatException.Failed(body)
             if (candidate.optString("finishReason") == "SAFETY") {
-                throw AIChatException(AIChatException.Reason.BLOCKED)
+                throw AIChatException.Blocked(body)
             }
             val parts = candidate.optJSONObject("content")?.optJSONArray("parts") ?: JSONArray()
             val text = (0 until parts.length()).joinToString("") { parts.getJSONObject(it).optString("text") }
-            text.ifEmpty { throw AIChatException(AIChatException.Reason.FAILED) }
+            text.ifEmpty { throw AIChatException.Failed(body) }
         }
     }
 
@@ -179,16 +219,16 @@ class OpenAIChatClient(
 
     override suspend fun chat(messages: List<AIChatMessage>): String {
         val body = transport.send(request(messages))
-        return parse {
+        return parse(body) {
             val choice = JSONObject(body).optJSONArray("choices")?.optJSONObject(0)
-                ?: throw AIChatException(AIChatException.Reason.FAILED)
+                ?: throw AIChatException.Failed(body)
             val message = choice.getJSONObject("message")
             val refused = message.has("refusal") && !message.isNull("refusal")
             if (choice.optString("finish_reason") == "content_filter" || refused) {
-                throw AIChatException(AIChatException.Reason.BLOCKED)
+                throw AIChatException.Blocked(body)
             }
             val text = if (message.isNull("content")) "" else message.optString("content")
-            text.ifEmpty { throw AIChatException(AIChatException.Reason.FAILED) }
+            text.ifEmpty { throw AIChatException.Failed(body) }
         }
     }
 

@@ -70,8 +70,8 @@ class HomeViewModelChatFailedTest {
 
     @Test
     fun quotaFailureShowsChatFailed() = runTest(dispatcher) {
-        generator.advice = Result.failure(AIChatException(AIChatException.Reason.QUOTA_EXCEEDED))
-        generator.prompt = Result.failure(AIChatException(AIChatException.Reason.QUOTA_EXCEEDED))
+        generator.advice = Result.failure(AIChatException.QuotaExceeded(null, null))
+        generator.prompt = Result.failure(AIChatException.QuotaExceeded(null, null))
         open()
 
         assertEquals(AIChatException.Reason.QUOTA_EXCEEDED, state.chatFailure)
@@ -89,7 +89,7 @@ class HomeViewModelChatFailedTest {
 
     @Test
     fun successClearsFailure() = runTest(dispatcher) {
-        generator.advice = Result.failure(AIChatException(AIChatException.Reason.OFFLINE))
+        generator.advice = Result.failure(AIChatException.Offline())
         open()
 
         generator.advice = Result.success(AIText(text = "조언", engine = AIEngine.GEMINI_NANO, generatedAt = CHAT_CREATED))
@@ -101,8 +101,8 @@ class HomeViewModelChatFailedTest {
 
     @Test
     fun connectionChangeClearsFailure() = runTest(dispatcher) {
-        generator.advice = Result.failure(AIChatException(AIChatException.Reason.QUOTA_EXCEEDED))
-        generator.prompt = Result.failure(AIChatException(AIChatException.Reason.QUOTA_EXCEEDED))
+        generator.advice = Result.failure(AIChatException.QuotaExceeded(null, null))
+        generator.prompt = Result.failure(AIChatException.QuotaExceeded(null, null))
         open()
 
         generator.prompt = Result.success("질문")
@@ -115,8 +115,8 @@ class HomeViewModelChatFailedTest {
 
     @Test
     fun invalidKeyShowsKeyErrorWarning() = runTest(dispatcher) {
-        generator.advice = Result.failure(AIChatException(AIChatException.Reason.INVALID_KEY))
-        generator.prompt = Result.failure(AIChatException(AIChatException.Reason.INVALID_KEY))
+        generator.advice = Result.failure(AIChatException.InvalidKey(""))
+        generator.prompt = Result.failure(AIChatException.InvalidKey(""))
         open()
 
         generator.prompt = Result.success("질문")

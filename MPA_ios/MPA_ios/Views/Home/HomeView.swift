@@ -213,7 +213,7 @@ private func homePreviewModel(
     entries: [Journal],
     status: HomeAIStatus = .available(.appleIntelligence),
     isAlertPresented: Bool = false,
-    chatFailure: AIChatError? = nil
+    chatFailure: AIChatError.Reason? = nil
 ) -> HomeViewModel {
     let generator = StubHomeAIGenerator(delay: .seconds(3600))
     let model = HomeViewModel(

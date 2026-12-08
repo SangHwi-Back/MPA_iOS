@@ -60,10 +60,10 @@ typealias AIJournalLookup = @MainActor @Sendable ([UUID]) -> [AIJournalSource]
 private func reportingKeyRejection<T>(_ routing: AIRouting, _ body: () async throws -> T) async throws -> T {
     do {
         return try await body()
-    } catch AIChatError.invalidKey {
+    } catch let error as AIChatError where error.reason == .invalidKey {
         // Only an invalid key changes the connection. Other failures are call results (settings 4).
         await routing.keyRejected()
-        throw AIChatError.invalidKey
+        throw error
     }
 }
 

@@ -112,7 +112,7 @@ struct JournalKeywordTests {
     @Test("reloadKeywords failure keeps the reason while the app runs")
     func reloadKeywordsFailureKeepsReason() async {
         let fake = FakeKeywordGenerator()
-        fake.error = AIChatError.quotaExceeded
+        fake.error = AIChatError.quotaExceeded(referenceURL: nil, retryDelay: nil)
         let journal = Journal(keywords: [])
         let viewModel = JournalViewModel(repository: InMemoryJournalRepository(journals: [journal]), keywordGenerator: fake)
 
@@ -162,12 +162,12 @@ struct JournalKeywordTests {
     @Test("invalidKey reports rejection and rethrows")
     func invalidKeyReportsRejection() async {
         let client = FakeChatClient()
-        client.error = .invalidKey
+        client.error = .invalidKey(body: "")
         let counter = Counter()
         let routing = AIRouting(route: { .apiKey(client, .geminiAPIKey) }, keyRejected: { counter.value += 1 })
         let generator = RoutedJournalKeywordGenerator(routing: routing)
 
-        await #expect(throws: AIChatError.invalidKey) {
+        await #expect(throws: AIChatError.invalidKey(body: "")) {
             _ = try await generator.keywords(title: "t", body: "b")
         }
         #expect(counter.value == 1)

@@ -83,12 +83,12 @@ final class AIChatClientTests: XCTestCase {
         OpenAIChatClient(key: "sk-TEST", model: "gpt-test", session: session, retryDelay: .zero)
     }
 
-    private func assertThrows(_ expected: AIChatError, _ body: () async throws -> String) async {
+    private func assertThrows(_ expected: AIChatError.Reason, _ body: () async throws -> String) async {
         do {
             _ = try await body()
             XCTFail("Expected \(expected)")
         } catch {
-            XCTAssertEqual(error as? AIChatError, expected)
+            XCTAssertEqual((error as? AIChatError)?.reason, expected)
         }
     }
 

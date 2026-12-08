@@ -248,7 +248,7 @@ class JournalDetailViewModelTest {
 
     @Test
     fun commentFailureKeepsReason() = runTest(dispatcher) {
-        generator.result = Result.failure(AIChatException(AIChatException.Reason.QUOTA_EXCEEDED))
+        generator.result = Result.failure(AIChatException.QuotaExceeded(null, null))
         open(journal())
         advanceUntilIdle()
 
@@ -271,7 +271,7 @@ class JournalDetailViewModelTest {
 
     @Test
     fun retryClearsCommentFailure() = runTest(dispatcher) {
-        generator.result = Result.failure(AIChatException(AIChatException.Reason.OFFLINE))
+        generator.result = Result.failure(AIChatException.Offline())
         open(journal())
         advanceUntilIdle()
         viewModel.toggleComment()
@@ -286,7 +286,7 @@ class JournalDetailViewModelTest {
     @Test
     fun keywordReloadFailureKeepsReason() = runTest(dispatcher) {
         val entry = journal()
-        open(entry, keywords = JournalKeywordGenerator { _, _ -> throw AIChatException(AIChatException.Reason.OFFLINE) })
+        open(entry, keywords = JournalKeywordGenerator { _, _ -> throw AIChatException.Offline() })
         advanceUntilIdle()
 
         viewModel.reloadKeywords()

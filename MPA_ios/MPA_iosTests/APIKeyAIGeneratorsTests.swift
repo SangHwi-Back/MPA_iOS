@@ -64,12 +64,12 @@ final class APIKeyAIGeneratorsTests: XCTestCase {
         )
     }
 
-    private func assertThrows(_ expected: AIChatError, _ body: () async throws -> Void) async {
+    private func assertThrows(_ expected: AIChatError.Reason, _ body: () async throws -> Void) async {
         do {
             try await body()
             XCTFail("Expected \(expected)")
         } catch {
-            XCTAssertEqual(error as? AIChatError, expected)
+            XCTAssertEqual((error as? AIChatError)?.reason, expected)
         }
     }
 
@@ -141,7 +141,7 @@ final class APIKeyAIGeneratorsTests: XCTestCase {
 
     func testInvalidKeyIsReportedAndRethrown() async {
         let rejected = Counter()
-        client.error = .invalidKey
+        client.error = .invalidKey(body: "")
         let generator = home(.apiKey(client, .geminiAPIKey), rejected: rejected)
 
         await assertThrows(.invalidKey) {
@@ -152,7 +152,7 @@ final class APIKeyAIGeneratorsTests: XCTestCase {
 
     func testQuotaIsNotReported() async {
         let rejected = Counter()
-        client.error = .quotaExceeded
+        client.error = .quotaExceeded(referenceURL: nil, retryDelay: nil)
         let generator = home(.apiKey(client, .geminiAPIKey), rejected: rejected)
 
         await assertThrows(.quotaExceeded) {

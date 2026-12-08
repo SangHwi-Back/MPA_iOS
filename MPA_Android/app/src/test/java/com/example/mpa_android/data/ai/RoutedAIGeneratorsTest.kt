@@ -23,12 +23,12 @@ import org.junit.Test
 
 private class FakeChatClient : AIChatClient {
     var reply = "답"
-    var error: AIChatException.Reason? = null
+    var error: AIChatException? = null
     val received = mutableListOf<List<AIChatMessage>>()
 
     override suspend fun chat(messages: List<AIChatMessage>): String {
         received += messages
-        error?.let { throw AIChatException(it) }
+        error?.let { throw it }
         return reply
     }
 }
@@ -138,7 +138,7 @@ class RoutedAIGeneratorsTest {
 
     @Test
     fun invalidKeyIsReportedAndRethrown() = runTest {
-        client.error = AIChatException.Reason.INVALID_KEY
+        client.error = AIChatException.InvalidKey("")
         val generator = home(AIRoute.ApiKey(client, AIEngine.GEMINI_API_KEY))
 
         val reports = countRejections {
@@ -151,7 +151,7 @@ class RoutedAIGeneratorsTest {
 
     @Test
     fun quotaIsNotReported() = runTest {
-        client.error = AIChatException.Reason.QUOTA_EXCEEDED
+        client.error = AIChatException.QuotaExceeded(null, null)
         val generator = home(AIRoute.ApiKey(client, AIEngine.GEMINI_API_KEY))
 
         val reports = countRejections {
@@ -164,7 +164,7 @@ class RoutedAIGeneratorsTest {
 
     @Test
     fun offlineIsNotReported() = runTest {
-        client.error = AIChatException.Reason.OFFLINE
+        client.error = AIChatException.Offline()
         val generator = home(AIRoute.ApiKey(client, AIEngine.GEMINI_API_KEY))
 
         val reports = countRejections {
