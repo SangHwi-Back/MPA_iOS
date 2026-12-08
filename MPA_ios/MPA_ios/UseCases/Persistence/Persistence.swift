@@ -10,15 +10,20 @@ import SwiftData
 
 class Persistence {
     
+    /// Launch argument the UI tests pass, so every run starts empty and leaves nothing on disk.
+    static let uiTestingArgument = "-uiTesting"
+    
     static let shared: Persistence = Persistence()
     
     let container: ModelContainer
     
     init() {
         let schema = Schema([
-            Journal.self
+            Journal.self,
+            HomeAIText.self
         ])
-        let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
+        let isUITesting = ProcessInfo.processInfo.arguments.contains(Self.uiTestingArgument)
+        let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: isUITesting)
         
         do {
             self.container = try ModelContainer(
