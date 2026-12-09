@@ -15,6 +15,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
+import java.util.concurrent.TimeUnit
 
 class AIChatClientTest {
     private lateinit var server: MockWebServer
@@ -173,5 +174,22 @@ class AIChatClientTest {
     fun networkErrorIsOffline() = runTest {
         server.shutdown()
         assertReason(AIChatException.Reason.OFFLINE) { openAI().chat(listOf(user("hi"))) }
+    }
+
+    @Test
+    fun slowReplyOutlivesTheClientReadTimeout() = runTest {
+        val transport = AIChatTransport(OkHttpClient.Builder().readTimeout(100, TimeUnit.MILLISECONDS).build(), retryDelayMillis = 0)
+        val client = OpenAIChatClient("sk-TEST", "gpt-test", transport, server.url("/"))
+        server.enqueue(MockResponse().setResponseCode(200).setBody(openAIReply).setHeadersDelay(500, TimeUnit.MILLISECONDS))
+        assertEquals("ok", client.chat(listOf(user("hi"))))
+    }
+
+    @Test
+    fun callTimeoutIsFailedNotOffline() = runTest {
+        val transport = AIChatTransport(OkHttpClient(), retryDelayMillis = 0, callTimeoutMillis = 200)
+        val client = OpenAIChatClient("sk-TEST", "gpt-test", transport, server.url("/"))
+        server.enqueue(MockResponse().setResponseCode(200).setBody(openAIReply).setHeadersDelay(2, TimeUnit.SECONDS))
+        assertReason(AIChatException.Reason.FAILED) { client.chat(listOf(user("hi"))) }
+        assertEquals(1, server.requestCount)
     }
 }

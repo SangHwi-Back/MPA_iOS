@@ -209,7 +209,10 @@ fun HomeScreen(
         actions = actions,
         modelActions = HomeModelActions(
             onFeedback = viewModel::toggleFeedback,
-            onRegenerateAdvice = viewModel::regenerateAdvice,
+            onRegenerateAdvice = {
+                /** ↻: back to the loading state, then a new advice (3.5). */
+                viewModel.generateAdvice()
+                                 },
             onRetryAdvice = viewModel::generateAdvice,
             onNextPrompt = viewModel::nextPrompt,
             onToggleSummary = viewModel::toggleSummary,
@@ -282,7 +285,9 @@ private fun HomeWarningButton(exception: AIChatException?, onClick: () -> Unit) 
 
 @Composable
 private fun HomeUnavailableWarningButton(onClick: () -> Unit) {
-    IconButton(onClick = onClick, modifier = Modifier.testTag(TestTags.Home.AI_WARNING_BUTTON).size(TOUCH_TARGET)) {
+    IconButton(onClick = onClick, modifier = Modifier
+        .testTag(TestTags.Home.AI_WARNING_BUTTON)
+        .size(TOUCH_TARGET)) {
         Icon(
             imageVector = ImageVector.vectorResource(R.drawable.ic_alert_button),
             contentDescription = "AI 경고",
@@ -396,7 +401,9 @@ private fun HomeContent(
 @Composable
 private fun HomePreviewHeader(state: HomeUiState) {
     Column {
-        Row(Modifier.fillMaxWidth().height(56.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier
+            .fillMaxWidth()
+            .height(56.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
             if (state.showsWarning) HomeWarningButton(state.aiException) {}
         }
         Text(
@@ -522,7 +529,9 @@ private fun AdviceCard(state: HomeUiState, actions: HomeActions, modelActions: H
                         text = text.engine.sourceLabel,
                         fontSize = 12.sp,
                         color = MPAColor.TEXT_SECONDARY.color(),
-                        modifier = Modifier.testTag(TestTags.AICard.sourceLabel(TestTags.AICard.HOME_ADVICE)).weight(1f),
+                        modifier = Modifier
+                            .testTag(TestTags.AICard.sourceLabel(TestTags.AICard.HOME_ADVICE))
+                            .weight(1f),
                     )
                     val confirm = {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
@@ -556,7 +565,9 @@ private fun AdviceCard(state: HomeUiState, actions: HomeActions, modelActions: H
 
 @Composable
 private fun PrinciplesSection(state: HomeUiState, actions: HomeActions, modifier: Modifier = Modifier) {
-    Column(Modifier.testTag(TestTags.Home.PRINCIPLES).then(modifier), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier
+        .testTag(TestTags.Home.PRINCIPLES)
+        .then(modifier), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         SectionHeader(
             title = "나의 원칙",
             subtitle = "일기 ${state.entries.size}개에서 찾았어요",
@@ -565,7 +576,9 @@ private fun PrinciplesSection(state: HomeUiState, actions: HomeActions, modifier
             onAction = actions.onOpenPrinciples,
         )
         BubbleCloud(state.principles, actions.onOpenEntry)
-        BubbleLegend(Modifier.testTag(TestTags.Home.PRINCIPLES_LEGEND).align(Alignment.CenterHorizontally))
+        BubbleLegend(Modifier
+            .testTag(TestTags.Home.PRINCIPLES_LEGEND)
+            .align(Alignment.CenterHorizontally))
     }
 }
 
@@ -575,7 +588,9 @@ private fun PrinciplesSection(state: HomeUiState, actions: HomeActions, modifier
 private fun PrincipleProgress(count: Int, modifier: Modifier = Modifier) {
     val threshold = HomeViewModel.PRINCIPLE_THRESHOLD
     val hairline = MPAColor.HAIRLINE.color()
-    Column(Modifier.testTag(TestTags.Home.PRINCIPLES).then(modifier), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier
+        .testTag(TestTags.Home.PRINCIPLES)
+        .then(modifier), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         SectionHeader(title = "나의 원칙")
         Row(
             modifier = Modifier
@@ -605,10 +620,13 @@ private fun PrincipleProgress(count: Int, modifier: Modifier = Modifier) {
                     color = MPAColor.TEXT_PRIMARY.color(),
                 )
                 Row(
-                    modifier = Modifier.testTag(TestTags.Home.PRINCIPLES_PROGRESS).semantics(mergeDescendants = true) {
-                        contentDescription = "원칙 분석까지 $count / $threshold"
-                        progressBarRangeInfo = ProgressBarRangeInfo(count.toFloat(), 0f..threshold.toFloat(), threshold)
-                    },
+                    modifier = Modifier
+                        .testTag(TestTags.Home.PRINCIPLES_PROGRESS)
+                        .semantics(mergeDescendants = true) {
+                            contentDescription = "원칙 분석까지 $count / $threshold"
+                            progressBarRangeInfo =
+                                ProgressBarRangeInfo(count.toFloat(), 0f..threshold.toFloat(), threshold)
+                        },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -638,7 +656,9 @@ private fun Modifier.drawDashedBorder(color: Color): Modifier = drawBehind {
 
 @Composable
 private fun RecentSection(entries: List<Journal>, actions: HomeActions, modifier: Modifier = Modifier) {
-    Column(Modifier.testTag(TestTags.Home.RECENT).then(modifier)) {
+    Column(Modifier
+        .testTag(TestTags.Home.RECENT)
+        .then(modifier)) {
         SectionHeader(title = "최근 기록", actionTitle = "모두 보기", actionTag = TestTags.Home.RECENT_SEE_ALL, onAction = actions.onOpenJournal)
         entries.forEachIndexed { index, entry ->
             RecentRow(entry, Modifier.testTag(TestTags.Home.recentItem(index + 1))) { actions.onOpenEntry(entry) }

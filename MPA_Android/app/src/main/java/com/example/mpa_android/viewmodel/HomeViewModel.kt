@@ -4,51 +4,32 @@ package com.example.mpa_android.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlin.uuid.Uuid
 import com.example.mpa_android.data.HomeAITextKind
-import com.example.mpa_android.data.HomeAITextStore
-import com.example.mpa_android.data.InMemoryHomeAITextStore
 import com.example.mpa_android.data.InMemoryPrincipleStorage
 import com.example.mpa_android.data.JournalRepository
 import com.example.mpa_android.data.PrincipleStore
 import com.example.mpa_android.data.ai.AIChatException
-import com.example.mpa_android.model.AIFeedback
-import com.example.mpa_android.model.AIText
-import com.example.mpa_android.model.HomeAIGenerator
-import com.example.mpa_android.model.HomeAIPhase
-import com.example.mpa_android.model.HomeAIStatus
-import com.example.mpa_android.model.HomeLayout
-import com.example.mpa_android.model.HomePrinciple
-import com.example.mpa_android.model.HomeWeekDay
-import com.example.mpa_android.model.Journal
-import com.example.mpa_android.model.JournalSensitiveContent
-import com.example.mpa_android.model.PrinciplePreferences
-import com.example.mpa_android.model.principleList
+import com.example.mpa_android.model.*
+import com.example.mpa_android.usecase.HomeAIUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
-import java.util.Locale
+import java.util.*
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.time.Clock
+import kotlin.math.sqrt
 import kotlin.time.Instant
 import kotlin.time.toJavaInstant
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import kotlin.coroutines.cancellation.CancellationException
+import kotlin.uuid.Uuid
 
 /** Everything 오늘 shows. Derived values are computed here so the screen and the previews share them. */
 data class HomeUiState(
@@ -132,17 +113,12 @@ data class HomeUiState(
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     repository: JournalRepository,
-    private val generator: HomeAIGenerator,
     principleStore: PrincipleStore = PrincipleStore(InMemoryPrincipleStorage()),
-    private val textStore: HomeAITextStore = InMemoryHomeAITextStore(),
+    private val aiUseCase: HomeAIUseCase
 ) : ViewModel() {
 
     private val local = MutableStateFlow(HomeUiState())
-    private var adviceFailures = 0
-    private var summaryFailures = 0
 
-    /** The last text of each card as stored. Read once at start, then kept in step with the store. */
-    private var saved: Map<HomeAITextKind, AIText> = emptyMap()
     private var isRestored = false
 
     /** One call per card: a new call for a card cancels the one still running. */
@@ -160,30 +136,35 @@ class HomeViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            saved = runCatching { textStore.all() }.getOrDefault(emptyMap())
+            aiUseCase.restore()
             isRestored = true
-            // New entries change the sources and the progress state, so the cards they change are written again.
-            // Read from uiState, so load() already sees the entries it is told about.
-            uiState.map { state -> state.entries.map { it.id } }.distinctUntilChanged().collect {
-                local.update { it.copy(now = LocalDateTime.now()) }
-                load()
-            }
+
+            uiState.map { state -> state.entries.map { it.id } }
+                .distinctUntilChanged()
+                .collect {
+                    local.update { it.copy(now = LocalDateTime.now()) }
+                    load()
+                }
         }
+    }
+
+    private fun cancelAllJobs() {
+        adviceJob?.cancel()
+        promptJob?.cancel()
+        summaryJob?.cancel()
     }
 
     /** A connection change clears a failed call (3.12). An invalid key comes back here as KeyError. */
     fun setAIStatus(status: HomeAIStatus) {
         val previous = local.value.aiStatus
         if (previous == status) return
+
         if (previous == HomeAIStatus.Unknown) {
             // The first report only says which AI to use. Nothing was asked for yet, so the shown texts stay.
             local.update { it.copy(aiStatus = status) }
         } else {
-            adviceJob?.cancel()
-            promptJob?.cancel()
-            summaryJob?.cancel()
-            adviceFailures = 0
-            summaryFailures = 0
+            cancelAllJobs()
+            aiUseCase.resetFailures()
             local.update {
                 it.copy(
                     aiStatus = status,
@@ -207,8 +188,10 @@ class HomeViewModel @Inject constructor(
     fun load() {
         if (!isRestored) return
         showSaved()
+
         val state = current
         if (state.aiStatus == HomeAIStatus.Unknown || !state.aiStatus.isAvailable || state.entries.isEmpty()) return
+
         if (state.advicePhase == HomeAIPhase.Idle) generateAdvice()
         if (state.todayEntry == null && state.promptPhase == HomeAIPhase.Idle) nextPrompt()
         if (state.showsWeeklySummary && state.summaryPhase == HomeAIPhase.Idle) generateSummary()
@@ -218,115 +201,132 @@ class HomeViewModel @Inject constructor(
     private fun showSaved() {
         val state = current
         if (state.entries.isEmpty()) return
-        val summaryIds = state.thisWeekEntries.map { it.id }
 
         var advice = state.advicePhase
-        if (advice is HomeAIPhase.Loaded && adviceSources != state.adviceSourceIds) advice = HomeAIPhase.Idle
+        if (advice is HomeAIPhase.Loaded && adviceSources != state.adviceSourceIds) {
+            advice = HomeAIPhase.Idle
+        }
         if (advice == HomeAIPhase.Idle) {
-            fitting(HomeAITextKind.ADVICE, state)?.let {
+            aiUseCase.getFittingText(
+                kind = HomeAITextKind.ADVICE,
+                aiStatus = state.aiStatus,
+                today = state.today,
+                sourceIds = state.adviceSourceIds,
+                thisWeekEntryIds = state.thisWeekEntries.map { it.id }
+            )?.let {
                 advice = HomeAIPhase.Loaded(it)
                 adviceSources = state.adviceSourceIds
             }
         }
 
-        var prompt = state.promptPhase
-        if (prompt == HomeAIPhase.Idle) fitting(HomeAITextKind.PROMPT, state)?.let { prompt = HomeAIPhase.Loaded(it) }
+        val prompt = state.promptPhase
+        if (state.promptPhase == HomeAIPhase.Idle) {
+            aiUseCase.getFittingText(
+                kind = HomeAITextKind.PROMPT,
+                aiStatus = state.aiStatus,
+                today = state.today,
+                sourceIds = emptyList(),
+                thisWeekEntryIds = emptyList()
+            )
+        }
 
         var summary = state.summaryPhase
-        if (summary is HomeAIPhase.Loaded && summarySources != summaryIds) summary = HomeAIPhase.Idle
+        if (summary is HomeAIPhase.Loaded && summarySources != state.thisWeekEntries.map { it.id }) {
+            summary = HomeAIPhase.Idle
+        }
         if (summary == HomeAIPhase.Idle) {
-            fitting(HomeAITextKind.SUMMARY, state)?.let {
+            /**
+             * The saved text of a card when it can be shown again instead of asking: written by the AI in use,
+             * today for the advice and the question, and for the same entries for the advice and the summary.
+             */
+            aiUseCase.getFittingText(
+                kind = HomeAITextKind.SUMMARY,
+                aiStatus = state.aiStatus,
+                today = state.today,
+                sourceIds = emptyList(),
+                thisWeekEntryIds = state.thisWeekEntries.map { it.id }
+            )?.let {
                 summary = HomeAIPhase.Loaded(it)
-                summarySources = summaryIds
+                summarySources = state.thisWeekEntries.map { it.id }
             }
         }
 
-        local.update { it.copy(advicePhase = advice, promptPhase = prompt, summaryPhase = summary) }
-    }
-
-    /**
-     * The saved text of a card when it can be shown again instead of asking: written by the AI in use,
-     * today for the advice and the question, and for the same entries for the advice and the summary.
-     */
-    private fun fitting(kind: HomeAITextKind, state: HomeUiState): AIText? {
-        val text = saved[kind] ?: return null
-        val engine = state.aiStatus.engine
-        if (engine != null && text.engine != engine) return null
-        val isToday = text.generatedAt.toJavaInstant().atZone(ZoneId.systemDefault()).toLocalDate() == state.today
-        val sources = text.sourceJournalIds.toSet()
-        val fits = when (kind) {
-            HomeAITextKind.ADVICE -> isToday && sources == state.adviceSourceIds.toSet()
-            HomeAITextKind.PROMPT -> isToday
-            HomeAITextKind.SUMMARY -> sources.isNotEmpty() && sources == state.thisWeekEntries.map { it.id }.toSet()
-        }
-        return text.takeIf { fits }
-    }
-
-    /** Replaces the stored text of a card, so the next launch shows it without asking again. */
-    private fun remember(kind: HomeAITextKind, text: AIText) {
-        saved = saved + (kind to text)
-        viewModelScope.launch { runCatching { textStore.save(kind, text) } }
+        local.update { it.copy(
+            advicePhase = advice,
+            promptPhase = prompt,
+            summaryPhase = summary
+        ) }
     }
 
     fun generateAdvice() {
         val state = current
         // The help card and the key error card replace the advice, so nothing is asked for (3.3, Part B).
         if (state.isSensitive || state.aiStatus is HomeAIStatus.KeyError) return
+
         val engine = state.aiStatus.engine ?: return
         local.update { it.copy(advicePhase = HomeAIPhase.Loading, revealsAdviceByWord = false) }
         adviceSources = state.adviceSourceIds
+
         adviceJob?.cancel()
         adviceJob = viewModelScope.launch {
-            runCatching {
-                generator.advice(state.adviceSourceIds, isShort = state.entries.size < PRINCIPLE_THRESHOLD, engine = engine)
-            }.onSuccess { text ->
-                adviceFailures = 0
-                remember(HomeAITextKind.ADVICE, text)
+            aiUseCase.generateAdvice(
+                sourceIds = state.adviceSourceIds,
+                isShort = state.entries.size < PRINCIPLE_THRESHOLD,
+                engine = engine
+            ).onSuccess { text ->
                 local.update {
-                    it.copy(advicePhase = HomeAIPhase.Loaded(text), revealsAdviceByWord = true, chatFailure = null)
+                    it.copy(
+                        advicePhase = HomeAIPhase.Loaded(text),
+                        revealsAdviceByWord = true,
+                        chatFailure = null,
+                    )
                 }
             }.onFailure { error ->
                 if (error is CancellationException) return@onFailure
-                adviceFailures += 1
+                val phase = if (aiUseCase.isAdviceResting()) HomeAIPhase.Resting else HomeAIPhase.Failed
                 local.update {
                     it.copy(
-                        advicePhase = if (adviceFailures >= MAX_FAILURES) HomeAIPhase.Resting else HomeAIPhase.Failed,
-                        chatFailure = failureReason(error),
+                        advicePhase = phase,
+                        chatFailure = failureReason(error)
                     )
                 }
             }
         }
     }
 
-    /** ↻: back to the loading state, then a new advice (3.5). */
-    fun regenerateAdvice() = generateAdvice()
-
     /** Fills the chosen thumb; tapping it again clears it (Part B 3). */
     fun toggleFeedback(feedback: AIFeedback) {
-        val text = local.value.advicePhase.text ?: return
-        val next = text.copy(feedback = if (text.feedback == feedback) null else feedback)
-        local.update { it.copy(advicePhase = HomeAIPhase.Loaded(next), revealsAdviceByWord = false) }
-        remember(HomeAITextKind.ADVICE, next)
+        viewModelScope.launch {
+            val engine = current.aiStatus.engine ?: return@launch
+            aiUseCase.updateFeedback(feedback, engine)?.let { updated ->
+                local.update {
+                    it.copy(
+                        advicePhase = HomeAIPhase.Loaded(updated),
+                        revealsAdviceByWord = false
+                    )
+                }
+            }
+        }
     }
 
     /** "다른 질문": only the question is regenerated (3.6). */
     fun nextPrompt() {
         val engine = current.aiStatus.engine ?: return
         val previous = local.value.promptPhase
+
         local.update { it.copy(promptPhase = HomeAIPhase.Loading) }
+
         promptJob?.cancel()
         promptJob = viewModelScope.launch {
-            runCatching { generator.writingPrompt(engine) }
-                .onSuccess { prompt ->
-                    val text = AIText(text = prompt, engine = engine, generatedAt = Clock.System.now())
-                    remember(HomeAITextKind.PROMPT, text)
+            aiUseCase.generatePrompt(engine)
+                .onSuccess { text ->
                     local.update { it.copy(promptPhase = HomeAIPhase.Loaded(text), chatFailure = null) }
                 }
                 .onFailure { error ->
                     if (error is CancellationException) return@onFailure
                     local.update {
                         it.copy(
-                            promptPhase = if (previous is HomeAIPhase.Loaded) previous else HomeAIPhase.Failed,
+                            promptPhase = previous as? HomeAIPhase.Loaded ?: HomeAIPhase.Failed,
                             chatFailure = failureReason(error),
                         )
                     }
@@ -337,28 +337,27 @@ class HomeViewModel @Inject constructor(
     fun generateSummary() {
         val state = current
         if (state.aiStatus is HomeAIStatus.KeyError) return
+
         val engine = state.aiStatus.engine ?: return
         local.update { it.copy(summaryPhase = HomeAIPhase.Loading) }
         val sourceIds = state.thisWeekEntries.map { it.id }
         summarySources = sourceIds
+
         summaryJob?.cancel()
         summaryJob = viewModelScope.launch {
-            runCatching { generator.weeklySummary(sourceIds, engine) }
-                .onSuccess { text ->
-                    summaryFailures = 0
-                    remember(HomeAITextKind.SUMMARY, text)
-                    local.update { it.copy(summaryPhase = HomeAIPhase.Loaded(text), chatFailure = null) }
+            aiUseCase.generateSummary(
+                sourceIds = sourceIds,
+                engine = engine
+            ).onSuccess { text ->
+                local.update { it.copy(summaryPhase = HomeAIPhase.Loaded(text), chatFailure = null) }
+            }.onFailure { error ->
+                local.update {
+                    it.copy(
+                        summaryPhase = if (aiUseCase.isSummaryResting()) HomeAIPhase.Resting else HomeAIPhase.Failed,
+                        chatFailure = failureReason(error),
+                    )
                 }
-                .onFailure { error ->
-                    if (error is CancellationException) return@onFailure
-                    summaryFailures += 1
-                    local.update {
-                        it.copy(
-                            summaryPhase = if (summaryFailures >= MAX_FAILURES) HomeAIPhase.Resting else HomeAIPhase.Failed,
-                            chatFailure = failureReason(error),
-                        )
-                    }
-                }
+            }
         }
     }
 
@@ -451,7 +450,7 @@ class HomeViewModel @Inject constructor(
 
         /** Bubble diameter in dp: area ∝ count, minimum 64 (3.8). */
         fun bubbleDiameter(count: Int, maxCount: Int, maxDiameter: Float = 124f, minDiameter: Float = 64f): Float {
-            val ratio = kotlin.math.sqrt(count.toDouble() / max(maxCount, 1)).toFloat()
+            val ratio = sqrt(count.toDouble() / max(maxCount, 1)).toFloat()
             return max(minDiameter, maxDiameter * ratio)
         }
     }

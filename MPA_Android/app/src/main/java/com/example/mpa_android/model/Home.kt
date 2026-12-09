@@ -1,6 +1,5 @@
 package com.example.mpa_android.model
 
-import androidx.room.util.newStringBuilder
 import com.example.mpa_android.data.ai.AIChatException
 import kotlin.uuid.Uuid
 import java.time.LocalDate
