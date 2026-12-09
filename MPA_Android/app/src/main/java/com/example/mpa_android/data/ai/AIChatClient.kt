@@ -3,6 +3,8 @@ package com.example.mpa_android.data.ai
 
 import com.example.mpa_android.model.AIProvider
 import java.io.IOException
+import java.io.InterruptedIOException
+import java.net.SocketTimeoutException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -17,6 +19,7 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.net.URL
+import kotlin.let
 import kotlin.time.Duration.Companion.milliseconds
 
 /** One turn of a conversation, in the shape of Ollama's /api/chat. */
@@ -66,12 +69,21 @@ fun AIProvider.chatClient(key: String, client: OkHttpClient): AIChatClient = whe
 
 // ---- HTTP ----
 
-/** Sends the request, retrying once after 429 or 5xx, and maps the status to [AIChatException]. */
+/**
+ * Sends the request, retrying once after 429 or 5xx, and maps the status to [AIChatException].
+ *
+ * The reply is not streamed, so nothing arrives until the model has written all of it, often after
+ * more than OkHttp's default 10 s read timeout. Only [callTimeoutMillis] limits the wait.
+ */
 class AIChatTransport(
     client: OkHttpClient,
     private val retryDelayMillis: Long = 1_000,
+    callTimeoutMillis: Long = 60_000,
 ) {
-    private val client = client.newBuilder().callTimeout(60, TimeUnit.SECONDS).build()
+    private val client = client.newBuilder()
+        .readTimeout(0, TimeUnit.MILLISECONDS)
+        .callTimeout(callTimeoutMillis, TimeUnit.MILLISECONDS)
+        .build()
 
     suspend fun send(request: Request): String {
         val first = sendOnce(request)
@@ -105,6 +117,12 @@ class AIChatTransport(
                     else -> Outcome.Failure(AIChatException.Failed(body), retryable = false)
                 }
             }
+        } catch (e: SocketTimeoutException) {
+            // The read timeout is off, so this is the connect or write timeout: the request did not get through.
+            Outcome.Failure(AIChatException.Offline(e), retryable = false)
+        } catch (e: InterruptedIOException) {
+            // The call timeout: the provider was reached but did not answer in time, so it is not offline.
+            Outcome.Failure(AIChatException.Failed(e.toString()), retryable = false)
         } catch (e: IOException) {
             Outcome.Failure(AIChatException.Offline(e), retryable = false)
         }
