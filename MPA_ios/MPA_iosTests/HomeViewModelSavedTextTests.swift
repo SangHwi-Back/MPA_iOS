@@ -35,7 +35,7 @@ private final class SavedFakeGenerator: HomeAIGenerating, @unchecked Sendable {
 
 @MainActor
 private func model(_ generator: SavedFakeGenerator, aiStatus: HomeAIStatus = .available(.geminiAPIKey)) -> HomeViewModel {
-    HomeViewModel(repository: InMemoryJournalRepository(journals: [savedJournal()]), aiStatus: aiStatus, now: savedNow, ai: HomeAIUseCase(generator: generator))
+    HomeViewModel(journals: JournalUseCase(repository: InMemoryJournalRepository(journals: [savedJournal()])), aiStatus: aiStatus, now: savedNow, ai: HomeAIUseCase(generator: generator))
 }
 
 @MainActor
@@ -67,7 +67,7 @@ final class HomeViewModelSavedTextTests: XCTestCase {
         let generator = SavedFakeGenerator()
         let store = InMemoryHomeAITextStore([.advice: saved])
         let sut = HomeViewModel(
-            repository: InMemoryJournalRepository(journals: [journal]),
+            journals: JournalUseCase(repository: InMemoryJournalRepository(journals: [journal])),
             aiStatus: .unknown,
             now: savedNow,
             ai: HomeAIUseCase(generator: generator, textStore: store)
@@ -84,7 +84,7 @@ final class HomeViewModelSavedTextTests: XCTestCase {
         let generator = SavedFakeGenerator()
         let store = InMemoryHomeAITextStore()
         let sut = HomeViewModel(
-            repository: InMemoryJournalRepository(journals: [savedJournal()]),
+            journals: JournalUseCase(repository: InMemoryJournalRepository(journals: [savedJournal()])),
             aiStatus: .unknown,
             now: savedNow,
             ai: HomeAIUseCase(generator: generator, textStore: store)

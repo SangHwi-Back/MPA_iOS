@@ -33,8 +33,8 @@ final class JournalViewModel {
 
     /// Stored journals, minus the one waiting in the undo toast.
     var entries: [Journal] {
-        guard let pendingID = pendingDeletion?.journal.id else { return repository.journals }
-        return repository.journals.filter { $0.id != pendingID }
+        guard let pendingID = pendingDeletion?.journal.id else { return journals.journals }
+        return journals.journals.filter { $0.id != pendingID }
     }
     /// The last choice is restored the next time the app opens.
     var viewMode: JournalViewMode = JournalViewMode.storedViewMode() {
@@ -64,16 +64,11 @@ final class JournalViewModel {
     @ObservationIgnored private var searchTask: Task<Void, Never>?
     @ObservationIgnored private var deletionTask: Task<Void, Never>?
 
-    /// Only the domain protocol: this view model does not know the data is in SwiftData.
-    @ObservationIgnored private let repository: any JournalRepository
-    @ObservationIgnored private let keywordGenerator: any JournalKeywordGenerating
+    /// Shared with Home: storing, keywords and the one-entry-per-day rule live there.
+    @ObservationIgnored private let journals: JournalUseCase
 
-    init(
-        repository: any JournalRepository,
-        keywordGenerator: any JournalKeywordGenerating = StubJournalKeywordGenerator()
-    ) {
-        self.repository = repository
-        self.keywordGenerator = keywordGenerator
+    init(journals: JournalUseCase) {
+        self.journals = journals
     }
 
     // MARK: - List grouping
@@ -269,7 +264,7 @@ final class JournalViewModel {
 
     /// Stores a new journal, or saves the changes made to one that is already stored.
     func save(_ journal: Journal) {
-        try? repository.save(journal)
+        try? journals.save(journal)
     }
 
     /// First save of a new entry: stores it, then extracts keywords without asking.
@@ -287,20 +282,16 @@ final class JournalViewModel {
     func reloadKeywords(for journal: Journal) async {
         guard journal.analysisState != .analyzing else { return }
         keywordFailures[journal.id] = nil
-        journal.analysisState = .analyzing
-        save(journal)
         do {
-            journal.replaceKeywords(try await keywords(title: journal.title, body: journal.body))
+            try await journals.reloadKeywords(for: journal)
         } catch {
             keywordFailures[journal.id] = AIChatError.Reason(error)
-            journal.analysisState = .failed
         }
-        save(journal)
     }
 
     /// Extraction without storing, for the editor's reload of text that is not saved yet.
     func keywords(title: String, body: String) async throws -> [JournalKeyword] {
-        try await keywordGenerator.keywords(title: title, body: body)
+        try await journals.keywords(title: title, body: body)
     }
 
     /// Creates a new journal entry and stores it. Returns `nil` if saving failed.
@@ -311,19 +302,7 @@ final class JournalViewModel {
         body: String = "",
         prompt: String? = nil
     ) -> Journal? {
-        let journal = repository.journals.first(where: {
-            Calendar.current.compare($0.day, to: day, toGranularity: .day) == .orderedSame
-        }) ?? Journal(day: day, title: title, body: body, prompt: prompt)
-        
-        journal.title = title
-        journal.body = body
-        
-        do {
-            try repository.save(journal)
-            return journal
-        } catch {
-            return nil
-        }
+        try? journals.upsert(day: day, title: title, body: body, prompt: prompt)
     }
 
     /// Hides the entry and shows the undo toast. The entry stays stored until the toast
@@ -352,12 +331,12 @@ final class JournalViewModel {
         pendingDeletion = nil
     }
 
-    /// Deletes the entry waiting in the undo toast from the repository.
+    /// Deletes the entry waiting in the undo toast from storage.
     func commitPendingDeletion() {
         deletionTask?.cancel()
         guard let deletion = pendingDeletion else { return }
         pendingDeletion = nil
-        try? repository.delete(deletion.journal)
+        try? journals.delete(deletion.journal)
     }
 
     func deactivateSearch() {
@@ -367,7 +346,7 @@ final class JournalViewModel {
 
     /// Load sample data for preview.
     func loadSampleData() {
-        try? repository.save(Journal.sample)
+        try? journals.save(Journal.sample)
     }
 }
 

@@ -47,7 +47,7 @@ struct JournalCollectionView: View {
 
 @MainActor
 private func collectionPreviewModel() -> JournalViewModel {
-    let viewModel = JournalViewModel(repository: InMemoryJournalRepository(journals: Journal.listSamples))
+    let viewModel = JournalViewModel(journals: JournalUseCase(repository: InMemoryJournalRepository(journals: Journal.listSamples)))
     viewModel.keywordStageOverride = ["휴식": 0, "경청": 1, "솔직함": 2, "꾸준함": 3, "감사": 4]
     return viewModel
 }

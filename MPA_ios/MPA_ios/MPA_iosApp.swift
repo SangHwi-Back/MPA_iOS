@@ -27,20 +27,18 @@ struct MPA_iosApp: App {
         let routing = connection.routing
         
         _settingsViewModel = State(initialValue: settingsViewModel)
-        _journalViewModel = State(initialValue: JournalViewModel(
+        // One instance for Home and 기록, so both follow the same journals.
+        let journals = JournalUseCase(
             repository: journalRepository,
             keywordGenerator: RoutedJournalKeywordGenerator(
                 routing: routing,
                 device: FoundationModelsJournalKeywordGenerator()
             )
-        ))
-        let lookup: AIJournalLookup = { [journalRepository] ids in
-            ids.compactMap { id in
-                journalRepository.journals.first { $0.id == id }.map(AIJournalSource.init)
-            }
-        }
+        )
+        _journalViewModel = State(initialValue: JournalViewModel(journals: journals))
+        let lookup: AIJournalLookup = { [journals] ids in journals.sources(ids: ids) }
         _homeViewModel = State(initialValue: HomeViewModel(
-            repository: journalRepository,
+            journals: journals,
             ai: HomeAIUseCase(
                 generator: RoutedHomeAIGenerator(
                     routing: routing,

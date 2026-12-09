@@ -19,8 +19,8 @@ final class HomeViewModel {
     
     /// Clock for the greeting, the date line, and "today". Fixed in previews.
     var now: Date
-    /// Every stored journal. Read from the repository, so the screen follows adds and deletes on its own.
-    var entries: [Journal] { repository.journals }
+    /// Every stored journal. Read from the shared use case, so the screen follows adds and deletes on its own.
+    var entries: [Journal] { journals.journals }
     var aiStatus: HomeAIStatus {
         // The first report only says which AI to use. Nothing was asked for yet, so the shown texts stay.
         didSet { if oldValue != aiStatus, oldValue != .unknown { resetAI() } }
@@ -62,12 +62,12 @@ final class HomeViewModel {
     @ObservationIgnored private var adviceCall = 0
     @ObservationIgnored private var promptCall = 0
     @ObservationIgnored private var summaryCall = 0
-    @ObservationIgnored private let repository: any JournalRepository
+    @ObservationIgnored private let journals: JournalUseCase
     @ObservationIgnored private let ai: HomeAIUseCase
     let calendar: Calendar
     
     init(
-        repository: any JournalRepository,
+        journals: JournalUseCase,
         aiStatus: HomeAIStatus = .unknown,
         now: Date = .now,
         ai: HomeAIUseCase? = nil,
@@ -79,7 +79,7 @@ final class HomeViewModel {
         chatFailure: AIChatError? = nil,
         calendar: Calendar = .current
     ) {
-        self.repository = repository
+        self.journals = journals
         self.ai = ai ?? HomeAIUseCase(calendar: calendar)
         self.aiStatus = aiStatus
         self.now = now

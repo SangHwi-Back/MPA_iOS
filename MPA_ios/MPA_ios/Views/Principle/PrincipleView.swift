@@ -473,7 +473,7 @@ struct PrincipleUndoToast: View {
 
 @MainActor
 private func principlePreviewModel(_ journals: [Journal] = Journal.listSamples) -> JournalViewModel {
-    JournalViewModel(repository: InMemoryJournalRepository(journals: journals))
+    JournalViewModel(journals: JournalUseCase(repository: InMemoryJournalRepository(journals: journals)))
 }
 
 @MainActor

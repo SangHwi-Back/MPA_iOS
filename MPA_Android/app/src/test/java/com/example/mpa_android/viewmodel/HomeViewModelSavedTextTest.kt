@@ -8,6 +8,8 @@ import com.example.mpa_android.data.HomeAITextKind
 import com.example.mpa_android.data.HomeAITextStore
 import com.example.mpa_android.data.InMemoryHomeAITextStore
 import com.example.mpa_android.data.JournalRepository
+import com.example.mpa_android.usecase.HomeAIUseCase
+import com.example.mpa_android.usecase.JournalUseCase
 import com.example.mpa_android.data.ai.AIChatException
 import com.example.mpa_android.model.AIEngine
 import com.example.mpa_android.model.AIText
@@ -69,7 +71,7 @@ class HomeViewModelSavedTextTest {
     @Test
     fun nothingIsAskedWhileStatusIsUnknown() = runTest(dispatcher) {
         val store = InMemoryHomeAITextStore()
-        viewModel = HomeViewModel(SavedFakeRepository(listOf(savedJournal())), generator, textStore = store)
+        viewModel = HomeViewModel(JournalUseCase(SavedFakeRepository(listOf(savedJournal()))), aiUseCase = HomeAIUseCase(generator, store))
         advanceUntilIdle()
 
         assertEquals(0, generator.adviceCalls)
@@ -79,7 +81,7 @@ class HomeViewModelSavedTextTest {
     @Test
     fun firstStatusAsksOnce() = runTest(dispatcher) {
         val store = InMemoryHomeAITextStore()
-        viewModel = HomeViewModel(SavedFakeRepository(listOf(savedJournal())), generator, textStore = store)
+        viewModel = HomeViewModel(JournalUseCase(SavedFakeRepository(listOf(savedJournal()))), aiUseCase = HomeAIUseCase(generator, store))
         advanceUntilIdle()
         viewModel.setAIStatus(HomeAIStatus.Available(AIEngine.GEMINI_NANO))
         advanceUntilIdle()
@@ -97,7 +99,7 @@ class HomeViewModelSavedTextTest {
             sourceJournalIds = listOf(journal.id),
         )
         val store = InMemoryHomeAITextStore(mapOf(HomeAITextKind.ADVICE to saved))
-        viewModel = HomeViewModel(SavedFakeRepository(listOf(journal)), generator, textStore = store)
+        viewModel = HomeViewModel(JournalUseCase(SavedFakeRepository(listOf(journal))), aiUseCase = HomeAIUseCase(generator, store))
         advanceUntilIdle()
         viewModel.setAIStatus(HomeAIStatus.Available(AIEngine.GEMINI_NANO))
         advanceUntilIdle()
@@ -109,7 +111,7 @@ class HomeViewModelSavedTextTest {
     @Test
     fun generatedAdviceIsSaved() = runTest(dispatcher) {
         val store = InMemoryHomeAITextStore()
-        viewModel = HomeViewModel(SavedFakeRepository(listOf(savedJournal())), generator, textStore = store)
+        viewModel = HomeViewModel(JournalUseCase(SavedFakeRepository(listOf(savedJournal()))), aiUseCase = HomeAIUseCase(generator, store))
         advanceUntilIdle()
         viewModel.setAIStatus(HomeAIStatus.Available(AIEngine.GEMINI_NANO))
         advanceUntilIdle()

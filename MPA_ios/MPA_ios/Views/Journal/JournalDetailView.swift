@@ -887,7 +887,7 @@ private struct JournalDetailPreview: View {
         self.startsAtBottom = startsAtBottom
         // The shown entry plus other "경청" entries for the keyword sheet.
         let viewModel = JournalViewModel(
-            repository: InMemoryJournalRepository(journals: [journal] + Journal.detailKeywordSamples)
+            journals: JournalUseCase(repository: InMemoryJournalRepository(journals: [journal] + Journal.detailKeywordSamples))
         )
         viewModel.keywordStageOverride = ["경청": 1, "솔직함": 2]
         self._viewModel = State(initialValue: viewModel)

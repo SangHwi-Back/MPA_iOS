@@ -14,6 +14,7 @@ import com.example.mpa_android.model.AnalysisState
 import com.example.mpa_android.model.Journal
 import com.example.mpa_android.model.JournalKeyword
 import com.example.mpa_android.model.KeywordSource
+import com.example.mpa_android.usecase.JournalUseCase
 import java.time.LocalDate
 import kotlin.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -100,14 +101,14 @@ class JournalKeywordTest {
         assertEquals(AnalysisState.Analyzed(CREATED), updated.analysisState)
     }
 
-    // ---- JournalKeywordUpdater ----
+    // ---- JournalUseCase.reloadKeywords ----
 
     @Test
     fun reloadStoresKeywords() = runTest {
         val repository = KeywordFakeRepository(listOf(entry()))
-        val updater = JournalKeywordUpdater(repository, { _, _ -> listOf(ai("경청")) }, this)
+        val useCase = JournalUseCase(repository, { _, _ -> listOf(ai("경청")) }, this)
 
-        updater.reload(repository.current.first())
+        useCase.reloadKeywords(repository.current.first())
         advanceUntilIdle()
 
         val stored = repository.current.first()
@@ -118,13 +119,13 @@ class JournalKeywordTest {
     @Test
     fun reloadFailureKeepsKeywords() = runTest {
         val repository = KeywordFakeRepository(listOf(entry()))
-        val updater = JournalKeywordUpdater(
+        val useCase = JournalUseCase(
             repository,
             { _, _ -> throw AIChatException.Offline() },
             this,
         )
 
-        updater.reload(repository.current.first())
+        useCase.reloadKeywords(repository.current.first())
         advanceUntilIdle()
 
         val stored = repository.current.first()
@@ -135,7 +136,7 @@ class JournalKeywordTest {
     @Test
     fun reloadKeepsEditsMadeWhileWaiting() = runTest {
         val repository = KeywordFakeRepository(listOf(entry()))
-        val updater = JournalKeywordUpdater(
+        val useCase = JournalUseCase(
             repository,
             { _, _ ->
                 repository.save(repository.current.first().copy(title = "바뀜"))
@@ -144,7 +145,7 @@ class JournalKeywordTest {
             this,
         )
 
-        updater.reload(repository.current.first())
+        useCase.reloadKeywords(repository.current.first())
         advanceUntilIdle()
 
         val stored = repository.current.first()

@@ -195,7 +195,7 @@ private func journalPreviewModel(
     // An entry in an earlier month keeps the "previous month" arrow active, as in the design.
     let september = calendar.date(from: DateComponents(year: 2026, month: 9, day: 15))!
     let journals = mode == .calendar ? entries + [Journal(day: september, createdAt: september, title: "9월의 기록")] : entries
-    let viewModel = JournalViewModel(repository: InMemoryJournalRepository(journals: journals))
+    let viewModel = JournalViewModel(journals: JournalUseCase(repository: InMemoryJournalRepository(journals: journals)))
     viewModel.today = october(30)
     viewModel.viewMode = mode
     viewModel.displayedMonth = october(1)

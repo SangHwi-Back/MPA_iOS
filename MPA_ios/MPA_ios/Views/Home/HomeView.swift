@@ -217,7 +217,7 @@ private func homePreviewModel(
 ) -> HomeViewModel {
     let ai = HomeAIUseCase(generator: StubHomeAIGenerator(delay: .seconds(3600)))
     let model = HomeViewModel(
-        repository: InMemoryJournalRepository(journals: entries),
+        journals: JournalUseCase(repository: InMemoryJournalRepository(journals: entries)),
         aiStatus: status,
         now: homePreviewDate(),
         ai: ai,
@@ -228,7 +228,7 @@ private func homePreviewModel(
     ? HomeViewModel.newestFirst(entries).prefix(2).map(\.id)
     : entries.filter { [20, 27].contains(Calendar.current.component(.day, from: $0.day)) }.map(\.id)
     return HomeViewModel(
-        repository: InMemoryJournalRepository(journals: entries),
+        journals: JournalUseCase(repository: InMemoryJournalRepository(journals: entries)),
         aiStatus: status,
         now: homePreviewDate(),
         ai: ai,
@@ -270,7 +270,7 @@ private struct HomePreviewHost: View {
 
 @MainActor
 private func homeSidebarPreviewModel(entries: [Journal]) -> JournalViewModel {
-    let viewModel = JournalViewModel(repository: InMemoryJournalRepository(journals: entries))
+    let viewModel = JournalViewModel(journals: JournalUseCase(repository: InMemoryJournalRepository(journals: entries)))
     viewModel.today = Calendar.current.startOfDay(for: homePreviewDate())
     viewModel.keywordStageOverride = ["휴식": 0, "경청": 1, "솔직함": 2, "꾸준함": 3, "감사": 4]
     return viewModel

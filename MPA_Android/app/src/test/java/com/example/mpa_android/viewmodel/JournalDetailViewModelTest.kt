@@ -5,8 +5,8 @@ package com.example.mpa_android.viewmodel
 
 import androidx.lifecycle.SavedStateHandle
 import kotlin.uuid.Uuid
-import com.example.mpa_android.data.JournalKeywordUpdater
 import com.example.mpa_android.data.JournalRepository
+import com.example.mpa_android.usecase.JournalUseCase
 import com.example.mpa_android.data.ai.AIChatException
 import com.example.mpa_android.data.ai.AIConnectionRepository
 import com.example.mpa_android.data.ai.AIKeyRejections
@@ -119,9 +119,8 @@ class JournalDetailViewModelTest {
     ) {
         repository = DetailFakeRepository(listOf(entry) + others)
         viewModel = JournalDetailViewModel(
-            repository,
+            JournalUseCase(repository, keywords, TestScope(dispatcher)),
             generator,
-            JournalKeywordUpdater(repository, keywords, TestScope(dispatcher)),
             SavedStateHandle(mapOf(JournalDetailViewModel.ARG_JOURNAL_ID to entry.id.toString())),
             // On-device AI in use, so the AI sections show unless a test says otherwise.
             AIConnectionRepository(

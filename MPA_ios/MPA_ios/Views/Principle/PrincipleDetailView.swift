@@ -398,7 +398,7 @@ private extension Array {
 
 @MainActor
 private func detailPreviewModel() -> JournalViewModel {
-    JournalViewModel(repository: InMemoryJournalRepository(journals: Journal.listSamples))
+    JournalViewModel(journals: JournalUseCase(repository: InMemoryJournalRepository(journals: Journal.listSamples)))
 }
 
 #Preview("detail") {

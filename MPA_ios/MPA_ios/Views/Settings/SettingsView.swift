@@ -444,7 +444,7 @@ private let previewKey = "AIzaSyD00000000"
 #if DEBUG
 #Preview("settings") {
     SettingsView(viewModel: SettingsViewModel.preview(deviceUnavailable: nil))
-        .environment(JournalViewModel(repository: InMemoryJournalRepository(journals: Journal.homeSamples)))
+        .environment(JournalViewModel(journals: JournalUseCase(repository: InMemoryJournalRepository(journals: Journal.homeSamples))))
 }
 #endif
 
@@ -507,6 +507,6 @@ private let previewKey = "AIzaSyD00000000"
 #Preview("tablet-settings", traits: .fixedLayout(width: 1194, height: 834)) {
     SettingsView(viewModel: SettingsViewModel.preview(deviceUnavailable: .unsupported))
         .environment(\.horizontalSizeClass, .regular)
-        .environment(JournalViewModel(repository: InMemoryJournalRepository(journals: Journal.homeSamples)))
+        .environment(JournalViewModel(journals: JournalUseCase(repository: InMemoryJournalRepository(journals: Journal.homeSamples))))
 }
 #endif

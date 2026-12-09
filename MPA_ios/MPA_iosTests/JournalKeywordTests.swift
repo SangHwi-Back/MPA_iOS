@@ -86,7 +86,7 @@ struct JournalKeywordTests {
         let fake = FakeKeywordGenerator()
         fake.result = [JournalKeyword(name: "경청", source: .ai, influence: 0.9)]
         let journal = Journal(title: "t", body: "b", keywords: [JournalKeyword(name: "기존", source: .user, influence: 1)])
-        let viewModel = JournalViewModel(repository: InMemoryJournalRepository(journals: [journal]), keywordGenerator: fake)
+        let viewModel = JournalViewModel(journals: JournalUseCase(repository: InMemoryJournalRepository(journals: [journal]), keywordGenerator: fake))
 
         await viewModel.reloadKeywords(for: journal)
 
@@ -101,7 +101,7 @@ struct JournalKeywordTests {
         let fake = FakeKeywordGenerator()
         fake.error = AIChatError.offline
         let journal = Journal(keywords: [JournalKeyword(name: "기존", source: .ai, influence: 1)])
-        let viewModel = JournalViewModel(repository: InMemoryJournalRepository(journals: [journal]), keywordGenerator: fake)
+        let viewModel = JournalViewModel(journals: JournalUseCase(repository: InMemoryJournalRepository(journals: [journal]), keywordGenerator: fake))
 
         await viewModel.reloadKeywords(for: journal)
 
@@ -114,7 +114,7 @@ struct JournalKeywordTests {
         let fake = FakeKeywordGenerator()
         fake.error = AIChatError.quotaExceeded(referenceURL: nil, retryDelay: nil)
         let journal = Journal(keywords: [])
-        let viewModel = JournalViewModel(repository: InMemoryJournalRepository(journals: [journal]), keywordGenerator: fake)
+        let viewModel = JournalViewModel(journals: JournalUseCase(repository: InMemoryJournalRepository(journals: [journal]), keywordGenerator: fake))
 
         await viewModel.reloadKeywords(for: journal)
 
@@ -126,7 +126,7 @@ struct JournalKeywordTests {
         let fake = FakeKeywordGenerator()
         fake.error = HomeAIError.generationFailed
         let journal = Journal(keywords: [])
-        let viewModel = JournalViewModel(repository: InMemoryJournalRepository(journals: [journal]), keywordGenerator: fake)
+        let viewModel = JournalViewModel(journals: JournalUseCase(repository: InMemoryJournalRepository(journals: [journal]), keywordGenerator: fake))
 
         await viewModel.reloadKeywords(for: journal)
         #expect(viewModel.keywordFailures[journal.id] == .failed)

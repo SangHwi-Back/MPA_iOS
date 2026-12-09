@@ -5,8 +5,7 @@ package com.example.mpa_android.viewmodel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.mpa_android.data.JournalKeywordUpdater
-import com.example.mpa_android.data.JournalRepository
+import com.example.mpa_android.usecase.JournalUseCase
 import com.example.mpa_android.data.ai.AIConnectionRepository
 import com.example.mpa_android.data.ai.AIChatException
 import com.example.mpa_android.model.chatFailureReason
@@ -101,9 +100,8 @@ private data class LocalState(
 
 @HiltViewModel
 class JournalDetailViewModel @Inject constructor(
-    private val repository: JournalRepository,
+    private val useCase: JournalUseCase,
     private val generator: JournalCommentGenerator,
-    private val keywordUpdater: JournalKeywordUpdater,
     savedStateHandle: SavedStateHandle,
     connections: AIConnectionRepository,
 ) : ViewModel() {
@@ -112,7 +110,7 @@ class JournalDetailViewModel @Inject constructor(
     private val local = MutableStateFlow(LocalState())
 
     val uiState: StateFlow<JournalDetailUiState> = combine(
-        repository.journals, local, connections.state, keywordUpdater.failures,
+        useCase.journals, local, connections.state, useCase.keywordFailures,
     ) { all, state, connection, keywordFailures ->
         val journal = all.firstOrNull { it.id.toString() == journalId }
         JournalDetailUiState(
@@ -175,7 +173,7 @@ class JournalDetailViewModel @Inject constructor(
     fun reloadKeywords() {
         val journal = uiState.value.journal ?: return
         if (journal.analysisState == AnalysisState.Analyzing) return
-        keywordUpdater.reload(journal)
+        useCase.reloadKeywords(journal)
     }
 
     fun presentKeyword(name: String?) {
@@ -188,7 +186,7 @@ class JournalDetailViewModel @Inject constructor(
 
     private suspend fun save(transform: (Journal) -> Journal) {
         val journal = uiState.value.journal ?: return
-        repository.save(transform(journal))
+        useCase.save(transform(journal))
     }
 
     companion object {

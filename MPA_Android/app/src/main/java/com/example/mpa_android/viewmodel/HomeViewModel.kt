@@ -6,11 +6,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mpa_android.data.HomeAITextKind
 import com.example.mpa_android.data.InMemoryPrincipleStorage
-import com.example.mpa_android.data.JournalRepository
 import com.example.mpa_android.data.PrincipleStore
 import com.example.mpa_android.data.ai.AIChatException
 import com.example.mpa_android.model.*
 import com.example.mpa_android.usecase.HomeAIUseCase
+import com.example.mpa_android.usecase.JournalUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.*
@@ -112,7 +112,7 @@ data class HomeUiState(
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
-    repository: JournalRepository,
+    journalUseCase: JournalUseCase,
     principleStore: PrincipleStore = PrincipleStore(InMemoryPrincipleStorage()),
     private val aiUseCase: HomeAIUseCase
 ) : ViewModel() {
@@ -130,7 +130,7 @@ class HomeViewModel @Inject constructor(
     private var adviceSources: List<Uuid>? = null
     private var summarySources: List<Uuid>? = null
 
-    val uiState: StateFlow<HomeUiState> = combine(repository.journals, principleStore.preferences, local) { journals, preferences, state ->
+    val uiState: StateFlow<HomeUiState> = combine(journalUseCase.journals, principleStore.preferences, local) { journals, preferences, state ->
         state.copy(entries = journals, principlePreferences = preferences)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, HomeUiState())
 

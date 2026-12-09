@@ -407,5 +407,5 @@ case write, edit
 
 #Preview {
     JournalEditorView(onClose: {})
-        .environment(JournalViewModel(repository: InMemoryJournalRepository()))
+        .environment(JournalViewModel(journals: JournalUseCase(repository: InMemoryJournalRepository())))
 }

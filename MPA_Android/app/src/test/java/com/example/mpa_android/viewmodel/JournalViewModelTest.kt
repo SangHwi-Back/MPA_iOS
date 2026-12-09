@@ -5,6 +5,7 @@ package com.example.mpa_android.viewmodel
 import kotlin.uuid.Uuid
 import com.example.mpa_android.data.JournalRepository
 import com.example.mpa_android.model.Journal
+import com.example.mpa_android.usecase.JournalUseCase
 import java.time.LocalDate
 import kotlin.time.Clock
 import kotlinx.coroutines.Dispatchers
@@ -51,7 +52,7 @@ class JournalViewModelTest {
     fun setUp() {
         Dispatchers.setMain(dispatcher)
         repository = FakeJournalRepository()
-        viewModel = JournalViewModel(repository)
+        viewModel = JournalViewModel(JournalUseCase(repository))
     }
 
     @After

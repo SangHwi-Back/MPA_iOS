@@ -6,16 +6,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlin.uuid.Uuid
 import com.example.mpa_android.data.InMemoryJournalPreferences
-import com.example.mpa_android.data.JournalKeywordUpdater
 import com.example.mpa_android.data.JournalPreferences
-import com.example.mpa_android.data.JournalRepository
 import com.example.mpa_android.model.Journal
 import com.example.mpa_android.model.JournalKeyword
-import com.example.mpa_android.model.StubJournalKeywordGenerator
+import com.example.mpa_android.usecase.JournalUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import javax.inject.Inject
-import kotlin.time.Clock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -31,12 +28,12 @@ private const val MAX_RECENT_SEARCHES = 5
 
 @HiltViewModel
 class JournalViewModel @Inject constructor(
-    private val repository: JournalRepository,
+    /** Shared with Home and detail: storing, keywords and the one-entry-per-day rule live there. */
+    private val useCase: JournalUseCase,
     private val preferences: JournalPreferences = InMemoryJournalPreferences(),
-    private val keywordUpdater: JournalKeywordUpdater = JournalKeywordUpdater(repository, StubJournalKeywordGenerator()),
 ) : ViewModel() {
 
-    val journals: StateFlow<List<Journal>> = repository.journals.stateIn(
+    val journals: StateFlow<List<Journal>> = useCase.journals.stateIn(
         scope = viewModelScope,
         started = SharingStarted.Eagerly,
         initialValue = emptyList(),
@@ -73,16 +70,16 @@ class JournalViewModel @Inject constructor(
 
     /** Stores a new journal, or saves the changes made to one that is already stored. */
     fun save(journal: Journal) {
-        viewModelScope.launch { repository.save(journal) }
+        viewModelScope.launch { useCase.save(journal) }
     }
 
     /** First save of a new entry: stores it, then extracts keywords without asking. */
     fun saveNew(journal: Journal) {
-        keywordUpdater.reload(journal)
+        useCase.reloadKeywords(journal)
     }
 
     /** Extraction without storing, for the editor's reload of text that is not saved yet. */
-    suspend fun keywords(title: String, body: String): List<JournalKeyword> = keywordUpdater.keywords(title, body)
+    suspend fun keywords(title: String, body: String): List<JournalKeyword> = useCase.keywords(title, body)
 
     /** Creates a journal for [day], or updates the title and body of the one already written that day. */
     fun addJournal(
@@ -91,15 +88,7 @@ class JournalViewModel @Inject constructor(
         body: String = "",
         prompt: String? = null,
     ): Journal {
-        val journal = journals.value.firstOrNull { it.day == day }
-            ?.copy(title = title, body = body)
-            ?: Journal(
-                day = day,
-                createdAt = Clock.System.now(),
-                title = title,
-                body = body,
-                prompt = prompt,
-            )
+        val journal = useCase.upsert(journals.value, day, title, body, prompt)
         save(journal)
         return journal
     }
@@ -127,7 +116,7 @@ class JournalViewModel @Inject constructor(
         val journal = _pendingDeletion.value ?: return
         _pendingDeletion.value = null
         viewModelScope.launch {
-            repository.delete(journal.id)
+            useCase.delete(journal.id)
             hiddenIds.update { it - journal.id }
         }
     }

@@ -15,7 +15,7 @@ struct JournalViewModelTests {
 
     private func makeViewModel(_ journals: [Journal] = []) -> (JournalViewModel, InMemoryJournalRepository) {
         let repository = InMemoryJournalRepository(journals: journals)
-        return (JournalViewModel(repository: repository), repository)
+        return (JournalViewModel(journals: JournalUseCase(repository: repository)), repository)
     }
 
     // MARK: - Adding

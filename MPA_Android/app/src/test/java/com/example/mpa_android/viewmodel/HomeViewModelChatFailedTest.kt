@@ -4,7 +4,10 @@
 package com.example.mpa_android.viewmodel
 
 import kotlin.uuid.Uuid
+import com.example.mpa_android.data.InMemoryHomeAITextStore
 import com.example.mpa_android.data.JournalRepository
+import com.example.mpa_android.usecase.HomeAIUseCase
+import com.example.mpa_android.usecase.JournalUseCase
 import com.example.mpa_android.data.ai.AIChatException
 import com.example.mpa_android.model.AIEngine
 import com.example.mpa_android.model.AIText
@@ -61,7 +64,7 @@ class HomeViewModelChatFailedTest {
     @After fun tearDown() { Dispatchers.resetMain() }
 
     private fun TestScope.open() {
-        viewModel = HomeViewModel(ChatFakeRepository(listOf(chatJournal())), generator)
+        viewModel = HomeViewModel(JournalUseCase(ChatFakeRepository(listOf(chatJournal()))), aiUseCase = HomeAIUseCase(generator, InMemoryHomeAITextStore()))
         advanceUntilIdle()
         // Nothing is asked for until the connection is known.
         viewModel.setAIStatus(HomeAIStatus.Available(AIEngine.GEMINI_NANO))
