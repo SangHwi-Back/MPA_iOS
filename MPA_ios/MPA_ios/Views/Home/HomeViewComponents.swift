@@ -25,7 +25,10 @@ struct HomeContentAdviceCard: View {
             revealsByWord: homeViewModel.revealsAdviceByWord,
             onOpenSource: onOpenEntry,
             onFeedback: homeViewModel.toggleFeedback,
-            onRegenerate: { Task { await homeViewModel.regenerateAdvice() } },
+            onRegenerate: {
+                /// ↻: back to the loading state, then a new advice (3.5).
+                Task { await homeViewModel.generateAdvice() }
+            },
             onRetry: { Task { await homeViewModel.generateAdvice() } },
             onCheckKey: onConnectKey,
             onCallHelp: { openURL(URL(string: "tel:109")!) },

@@ -215,12 +215,12 @@ private func homePreviewModel(
     isAlertPresented: Bool = false,
     chatFailure: AIChatError? = nil
 ) -> HomeViewModel {
-    let generator = StubHomeAIGenerator(delay: .seconds(3600))
+    let ai = HomeAIUseCase(generator: StubHomeAIGenerator(delay: .seconds(3600)))
     let model = HomeViewModel(
         repository: InMemoryJournalRepository(journals: entries),
         aiStatus: status,
         now: homePreviewDate(),
-        keywordGenerator: generator,
+        ai: ai,
         isAlertPresented: isAlertPresented
     )
     guard status.isAvailable, !entries.isEmpty else { return model }
@@ -231,7 +231,7 @@ private func homePreviewModel(
         repository: InMemoryJournalRepository(journals: entries),
         aiStatus: status,
         now: homePreviewDate(),
-        keywordGenerator: generator,
+        ai: ai,
         advice: AIText(
             text: entries.count < 3 ? HomeSamples.shortAdvice : HomeSamples.advice,
             engine: status.engine ?? .appleIntelligence,

@@ -145,7 +145,7 @@ final class HomeViewModelTests: XCTestCase {
             func writingPrompt(engine: AIEngine) async throws -> String { throw HomeAIError.generationFailed }
             func weeklySummary(sourceIDs: [UUID], engine: AIEngine) async throws -> AIText { throw HomeAIError.generationFailed }
         }
-        let model = HomeViewModel(repository: InMemoryJournalRepository(journals: [homeJournal(oct(29))]), aiStatus: .available(.appleIntelligence), now: homeNow, keywordGenerator: Failing())
+        let model = HomeViewModel(repository: InMemoryJournalRepository(journals: [homeJournal(oct(29))]), aiStatus: .available(.appleIntelligence), now: homeNow, ai: HomeAIUseCase(generator: Failing()))
 
         await model.generateAdvice()
         XCTAssertEqual(model.advicePhase, .failed)
@@ -166,7 +166,7 @@ final class HomeViewModelTests: XCTestCase {
         }
         let repository = InMemoryJournalRepository(journals: [homeJournal(oct(29))])
         let old = AIText(text: "예전 조언", engine: .appleIntelligence, generatedAt: homeNow, sourceJournalIDs: [], feedback: nil)
-        let model = HomeViewModel(repository: repository, aiStatus: .available(.appleIntelligence), now: homeNow, keywordGenerator: Instant(), advice: old)
+        let model = HomeViewModel(repository: repository, aiStatus: .available(.appleIntelligence), now: homeNow, ai: HomeAIUseCase(generator: Instant()), advice: old)
 
         await model.load()
         XCTAssertEqual(model.advicePhase.text?.text, "예전 조언")

@@ -13,7 +13,6 @@ final class HomeViewModel {
     static let principleThreshold = 3
     static let recentCount = 5
     static let relatedCount = 3
-    static let maxAdviceSources = 3
     static let maxFailures = 3
     
     // MARK: Inputs
@@ -56,9 +55,6 @@ final class HomeViewModel {
     
     private var adviceFailures = 0
     private var summaryFailures = 0
-    /// The last text of each card as stored. Read once at start, then kept in step with the store.
-    @ObservationIgnored private var saved: [HomeAITextKind: AIText]
-    @ObservationIgnored private let textStore: any HomeAITextStoring
     /// The entries the shown advice and summary were asked for. See `showSaved()`.
     @ObservationIgnored private var adviceSources: [UUID]?
     @ObservationIgnored private var summarySources: [UUID]?
@@ -67,15 +63,14 @@ final class HomeViewModel {
     @ObservationIgnored private var promptCall = 0
     @ObservationIgnored private var summaryCall = 0
     @ObservationIgnored private let repository: any JournalRepository
-    private let generator: any HomeAIGenerating
+    @ObservationIgnored private let ai: HomeAIUseCase
     let calendar: Calendar
     
     init(
         repository: any JournalRepository,
         aiStatus: HomeAIStatus = .unknown,
         now: Date = .now,
-        keywordGenerator: any HomeAIGenerating = StubHomeAIGenerator(),
-        textStore: (any HomeAITextStoring)? = nil,
+        ai: HomeAIUseCase? = nil,
         advice: AIText? = nil,
         writingPrompt: String? = nil,
         weeklySummary: AIText? = nil,
@@ -85,12 +80,9 @@ final class HomeViewModel {
         calendar: Calendar = .current
     ) {
         self.repository = repository
-        let textStore = textStore ?? InMemoryHomeAITextStore()
-        self.textStore = textStore
-        self.saved = textStore.all()
+        self.ai = ai ?? HomeAIUseCase(calendar: calendar)
         self.aiStatus = aiStatus
         self.now = now
-        self.generator = keywordGenerator
         self.calendar = calendar
         self.advicePhase = advice.map(HomeAIPhase.loaded) ?? .idle
         self.writingPrompt = writingPrompt
@@ -182,16 +174,11 @@ final class HomeViewModel {
             .sorted { $0.day < $1.day }
     }
     
-    /// The entries the next advice is based on: newest 1–3, so 1–2 entries give that many chips.
-    var adviceSourceIDs: [UUID] {
-        Self.newestFirst(entries).prefix(Self.maxAdviceSources).map(\.id)
-    }
+    /// The entries the next advice is based on (see `HomeAIUseCase.adviceSources`).
+    var adviceSourceIDs: [UUID] { HomeAIUseCase.adviceSourceIDs(entries) }
     
-    /// 3.3 / Part B 7: the local check runs on the entries the advice would read.
-    var isSensitive: Bool {
-        Self.newestFirst(entries).prefix(Self.maxAdviceSources)
-            .contains { JournalSensitiveContent.isSensitive($0.title + " " + $0.body) }
-    }
+    /// True when the advice would read a sensitive entry: the help card shows instead (3.3).
+    var isSensitive: Bool { HomeAIUseCase.isSensitive(entries) }
     
     // MARK: - Loading
     
@@ -229,17 +216,13 @@ final class HomeViewModel {
         adviceCall += 1
         let call = adviceCall
         do {
-            let text = try await generator.advice(
-                sourceIDs: adviceSourceIDs,
-                isShort: entries.count < Self.principleThreshold,
-                engine: engine
-            )
+            let text = try await ai.advice(entries: entries, engine: engine)
             guard call == adviceCall else { return }
             adviceFailures = 0
             revealsAdviceByWord = true
             advicePhase = .loaded(text)
             chatFailure = nil
-            remember(text, for: .advice)
+            ai.save(text, for: .advice)
         } catch {
             guard call == adviceCall else { return }
             if error is CancellationError { advicePhase = .idle; return }
@@ -249,24 +232,13 @@ final class HomeViewModel {
         }
     }
     
-    func setAIStatus(_ aiStatus: HomeAIStatus) {
-        if self.aiStatus != aiStatus {
-            resetAI()
-        }
-    }
-    
-    /// ↻: back to the loading state, then a new advice (3.5).
-    func regenerateAdvice() async {
-        await generateAdvice()
-    }
-    
     /// Fills the chosen thumb; tapping it again clears it (Part B 3).
     func toggleFeedback(_ feedback: AIFeedback) {
         guard case .loaded(var text) = advicePhase else { return }
         text.feedback = text.feedback == feedback ? nil : feedback
         revealsAdviceByWord = false
         advicePhase = .loaded(text)
-        remember(text, for: .advice)
+        ai.save(text, for: .advice)
     }
     
     /// "다른 질문": only the question is regenerated (3.6).
@@ -276,13 +248,12 @@ final class HomeViewModel {
         promptCall += 1
         let call = promptCall
         do {
-            let prompt = try await generator.writingPrompt(engine: engine)
+            let text = try await ai.writingPrompt(engine: engine)
             guard call == promptCall else { return }
-            let text = AIText(text: prompt, engine: engine, generatedAt: .now, sourceJournalIDs: [], feedback: nil)
-            writingPrompt = prompt
+            writingPrompt = text.text
             promptPhase = .loaded(text)
             chatFailure = nil
-            remember(text, for: .prompt)
+            ai.save(text, for: .prompt)
         } catch {
             guard call == promptCall else { return }
             if error is CancellationError { promptPhase = writingPrompt == nil ? .idle : promptPhase; return }
@@ -299,12 +270,12 @@ final class HomeViewModel {
         summaryCall += 1
         let call = summaryCall
         do {
-            let text = try await generator.weeklySummary(sourceIDs: sourceIDs, engine: engine)
+            let text = try await ai.weeklySummary(sourceIDs: sourceIDs, engine: engine)
             guard call == summaryCall else { return }
             summaryFailures = 0
             summaryPhase = .loaded(text)
             chatFailure = nil
-            remember(text, for: .summary)
+            ai.save(text, for: .summary)
         } catch {
             guard call == summaryCall else { return }
             if error is CancellationError { summaryPhase = .idle; return }
@@ -356,24 +327,15 @@ final class HomeViewModel {
         }
     }
     
-    /// The saved text of a card when it can be shown again instead of asking: written by the AI in use,
-    /// today for the advice and the question, and for the same entries for the advice and the summary.
+    /// The saved text of a card that still fits the AI in use and the current entries.
     private func fitting(_ kind: HomeAITextKind) -> AIText? {
-        guard let text = saved[kind] else { return nil }
-        if let engine = aiStatus.engine, text.engine != engine { return nil }
-        let isToday = calendar.isDate(text.generatedAt, inSameDayAs: now)
-        let sources = Set(text.sourceJournalIDs)
+        let sourceIDs: [UUID]
         switch kind {
-        case .advice: return isToday && sources == Set(adviceSourceIDs) ? text : nil
-        case .prompt: return isToday ? text : nil
-        case .summary: return !sources.isEmpty && sources == Set(thisWeekEntries.map(\.id)) ? text : nil
+        case .advice: sourceIDs = adviceSourceIDs
+        case .prompt: sourceIDs = []
+        case .summary: sourceIDs = thisWeekEntries.map(\.id)
         }
-    }
-    
-    /// Replaces the stored text of a card, so the next launch shows it without asking again.
-    private func remember(_ text: AIText, for kind: HomeAITextKind) {
-        saved[kind] = text
-        textStore.save(text, for: kind)
+        return ai.savedText(kind, sourceIDs: sourceIDs, engine: aiStatus.engine, now: now)
     }
     
     // MARK: - Pure helpers
@@ -428,9 +390,7 @@ final class HomeViewModel {
         return "\(startText)–\(endText)"
     }
     
-    static func newestFirst(_ entries: [Journal]) -> [Journal] {
-        entries.sorted { $0.day == $1.day ? $0.createdAt > $1.createdAt : $0.day > $1.day }
-    }
+    static func newestFirst(_ entries: [Journal]) -> [Journal] { HomeAIUseCase.newestFirst(entries) }
     
     /// Monday-first week containing `today`, shifted by `offset` weeks.
     static func weekDays(containing today: Date, offset: Int, entries: [Journal], calendar: Calendar = .current) -> [HomeWeekDay] {

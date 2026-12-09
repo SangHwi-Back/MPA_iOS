@@ -35,7 +35,7 @@ private final class ChatFakeGenerator: HomeAIGenerating, @unchecked Sendable {
 
 @MainActor
 private func model(_ generator: ChatFakeGenerator, aiStatus: HomeAIStatus = .available(.geminiAPIKey)) -> HomeViewModel {
-    HomeViewModel(repository: InMemoryJournalRepository(journals: [chatJournal()]), aiStatus: aiStatus, now: chatNow, keywordGenerator: generator)
+    HomeViewModel(repository: InMemoryJournalRepository(journals: [chatJournal()]), aiStatus: aiStatus, now: chatNow, ai: HomeAIUseCase(generator: generator))
 }
 
 @MainActor

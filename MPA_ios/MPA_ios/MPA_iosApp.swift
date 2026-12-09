@@ -41,12 +41,14 @@ struct MPA_iosApp: App {
         }
         _homeViewModel = State(initialValue: HomeViewModel(
             repository: journalRepository,
-            keywordGenerator: RoutedHomeAIGenerator(
-                routing: routing,
-                lookup: lookup,
-                device: FoundationModelsHomeAIGenerator(lookup: lookup)
-            ),
-            textStore: SwiftDataHomeAITextStore(context: Persistence.shared.container.mainContext)
+            ai: HomeAIUseCase(
+                generator: RoutedHomeAIGenerator(
+                    routing: routing,
+                    lookup: lookup,
+                    device: FoundationModelsHomeAIGenerator(lookup: lookup)
+                ),
+                textStore: SwiftDataHomeAITextStore(context: Persistence.shared.container.mainContext)
+            )
         ))
         journalCommentGenerator = RoutedJournalCommentGenerator(routing: routing)
     }
