@@ -225,7 +225,6 @@ enum AIEngine: String, Codable, Hashable {
     case appleIntelligence
     case geminiNano
     case geminiAPIKey
-    case openAIAPIKey
     
     /// Source label shown under AI content.
     var sourceLabel: String {
@@ -233,7 +232,6 @@ enum AIEngine: String, Codable, Hashable {
         case .appleIntelligence: return "✦ Apple Intelligence로 기기에서 생성됨"
         case .geminiNano:        return "✦ 기기 내 AI로 생성됨"
         case .geminiAPIKey:      return "✦ Gemini (내 API 키)"
-        case .openAIAPIKey:      return "✦ OpenAI (내 API 키)"
         }
     }
     

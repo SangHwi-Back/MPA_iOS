@@ -128,21 +128,21 @@ final class APIKeyAIGeneratorsTests: XCTestCase {
         let lookups = Counter()
         client.reply = "오늘 가장 오래 머문 생각은 무엇이었나요?\n"
         let generator = RoutedHomeAIGenerator(
-            routing: routing(.apiKey(client, .openAIAPIKey)),
+            routing: routing(.apiKey(client, .geminiAPIKey)),
             lookup: { _ in lookups.value += 1; return [] },
             device: StubHomeAIGenerator()
         )
-        let prompt = try await generator.writingPrompt(engine: .openAIAPIKey)
+        let prompt = try await generator.writingPrompt(engine: .geminiAPIKey)
 
         XCTAssertEqual(prompt, "오늘 가장 오래 머문 생각은 무엇이었나요?")
         XCTAssertEqual(lookups.value, 0)
     }
 
     func testWeeklySummaryUsesKeyEngineAndSources() async throws {
-        let text = try await home(.apiKey(client, .openAIAPIKey))
-            .weeklySummary(sourceIDs: [a.id, b.id], engine: .openAIAPIKey)
+        let text = try await home(.apiKey(client, .geminiAPIKey))
+            .weeklySummary(sourceIDs: [a.id, b.id], engine: .geminiAPIKey)
 
-        XCTAssertEqual(text.engine, .openAIAPIKey)
+        XCTAssertEqual(text.engine, .geminiAPIKey)
         XCTAssertEqual(text.sourceJournalIDs, [b.id, a.id])
     }
 
@@ -185,10 +185,10 @@ final class APIKeyAIGeneratorsTests: XCTestCase {
 
     func testCommentUsesEntryAsSource() async throws {
         let id = UUID()
-        let generator = RoutedJournalCommentGenerator(routing: routing(.apiKey(client, .openAIAPIKey)))
+        let generator = RoutedJournalCommentGenerator(routing: routing(.apiKey(client, .geminiAPIKey)))
         let text = try await generator.comment(journalID: id, title: "", body: "본문")
 
-        XCTAssertEqual(text.engine, .openAIAPIKey)
+        XCTAssertEqual(text.engine, .geminiAPIKey)
         XCTAssertEqual(text.sourceJournalIDs, [id])
         let user = try XCTUnwrap(client.received.first?.last?.content)
         XCTAssertTrue(user.contains("제목: (없음)"))

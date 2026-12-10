@@ -56,7 +56,6 @@ extension AIProvider {
     var engine: AIEngine {
         switch self {
         case .gemini: return .geminiAPIKey
-        case .openAI: return .openAIAPIKey
         }
     }
 }

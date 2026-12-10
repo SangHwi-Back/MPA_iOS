@@ -245,7 +245,7 @@ enum AccessibilityID {
         static let storage = "informationPrivacyDescription.storage"
         static let readers = "informationPrivacyDescription.readers"
         static let deletion = "informationPrivacyDescription.deletion"
-        /// `key`: "onDevice", "gemini", "openAI".
+        /// `key`: "onDevice", or an `AIProvider` raw value ("gemini").
         static func reader(_ key: String) -> String { "informationPrivacyDescription.reader.\(key)" }
         static func readerInUse(_ key: String) -> String { "informationPrivacyDescription.reader.\(key).inUse" }
     }

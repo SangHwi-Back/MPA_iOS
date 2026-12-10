@@ -55,10 +55,12 @@ fun Journal.toEntities(): JournalWithRelations {
 }
 
 fun JournalWithRelations.toDomain(): Journal {
-    val aiComment = if (journal.aiCommentText != null && journal.aiCommentEngine != null && journal.aiCommentGeneratedAt != null) {
+    // An engine this version no longer has (a removed provider) drops the comment, so it is written again.
+    val engine = AIEngine.entries.firstOrNull { it.name == journal.aiCommentEngine }
+    val aiComment = if (journal.aiCommentText != null && engine != null && journal.aiCommentGeneratedAt != null) {
         AIText(
             text = journal.aiCommentText,
-            engine = AIEngine.valueOf(journal.aiCommentEngine),
+            engine = engine,
             generatedAt = Instant.parse(journal.aiCommentGeneratedAt),
             sourceJournalIds = journal.aiCommentSourceIds
                 ?.split(",")

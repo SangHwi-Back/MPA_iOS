@@ -50,7 +50,7 @@ final class SettingsViewModelTests: XCTestCase {
     }
 
     func testKeyFormatValidation() {
-        sut.apiKeyInput = "sk-abc"
+        sut.apiKeyInput = "xx-abc"
         XCTAssertTrue(sut.hasKeyFormatError)
         XCTAssertFalse(sut.canTestConnection)
 
@@ -76,7 +76,6 @@ final class SettingsViewModelTests: XCTestCase {
 
     func testKeyHintListsAcceptedPrefixes() {
         XCTAssertEqual(AIProvider.gemini.keyHint, "AQ. 또는 AIza로 시작하는 키")
-        XCTAssertEqual(AIProvider.openAI.keyHint, "sk-로 시작하는 키")
     }
 
     func testFirstConnectionAsksForConsent() async {
@@ -123,18 +122,6 @@ final class SettingsViewModelTests: XCTestCase {
         XCTAssertFalse(sut.isConsentPresented)
         XCTAssertEqual(sut.aiConnection.keyConnection?.maskedKey, "AIza••••••999")
         XCTAssertFalse(sut.isEditingKey)
-    }
-
-    func testChangingProviderClearsKeyAndRequiresConsent() async {
-        await connect()
-        sut.beginKeyChange()
-        sut.apiKeyInput = geminiKey
-        sut.selectedProvider = .openAI
-        XCTAssertEqual(sut.apiKeyInput, "")
-
-        sut.apiKeyInput = "sk-abcdefghij"
-        await sut.startConnectionTest()
-        XCTAssertTrue(sut.isConsentPresented)
     }
 
     func testRetestInvalidKeyBecomesKeyError() async {
@@ -191,14 +178,14 @@ final class SettingsViewModelTests: XCTestCase {
 
     func testInitRestoresStoredConnection() {
         let connection = AIKeyConnection(
-            provider: .openAI,
-            maskedKey: "sk-a••••••xyz",
+            provider: .gemini,
+            maskedKey: "AIza••••••xyz",
             lastTestedAt: Date(timeIntervalSince1970: 500),
             consentGrantedAt: Date(timeIntervalSince1970: 400)
         )
         let restored = SettingsViewModel(
             keyTester: tester,
-            keyStore: InMemoryAIKeyStore(stored: StoredAIKey(key: "sk-abcdefxyz", connection: connection)),
+            keyStore: InMemoryAIKeyStore(stored: StoredAIKey(key: "AIzaabcdefxyz", connection: connection)),
             settings: UserDefaults(suiteName: "test.\(UUID().uuidString)")!,
             deviceAvailability: { .unsupported },
             biometricLockTitle: "Face ID로 잠금",
@@ -206,7 +193,7 @@ final class SettingsViewModelTests: XCTestCase {
         )
 
         XCTAssertEqual(restored.aiConnection, .connected(connection))
-        XCTAssertEqual(restored.consent, AIConsentRecord(provider: .openAI, grantedAt: Date(timeIntervalSince1970: 400)))
+        XCTAssertEqual(restored.consent, AIConsentRecord(provider: .gemini, grantedAt: Date(timeIntervalSince1970: 400)))
     }
 
     func testRetestSuccessSavesNewTestedDate() async {

@@ -27,7 +27,7 @@ struct MPA_iosApp: App {
         let routing = connection.routing
         
         _settingsViewModel = State(initialValue: settingsViewModel)
-        // One instance for Home and 기록, so both follow the same journals.
+        
         let journals = JournalUseCase(
             repository: journalRepository,
             keywordGenerator: RoutedJournalKeywordGenerator(

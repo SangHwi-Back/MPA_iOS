@@ -64,7 +64,7 @@ class SettingsViewModelTest {
 
     @Test
     fun keyFormatValidation() {
-        viewModel.updateApiKey("sk-abc")
+        viewModel.updateApiKey("xx-abc")
         assertTrue(state.hasKeyFormatError)
         assertFalse(state.canTestConnection)
 
@@ -93,7 +93,6 @@ class SettingsViewModelTest {
     @Test
     fun keyHintListsAcceptedPrefixes() {
         assertEquals("AQ. 또는 AIza로 시작하는 키", AIProvider.GEMINI.keyHint)
-        assertEquals("sk-로 시작하는 키", AIProvider.OPENAI.keyHint)
     }
 
     @Test
@@ -146,19 +145,6 @@ class SettingsViewModelTest {
         assertFalse(state.isConsentPresented)
         assertEquals("AIza••••••999", state.aiConnection.keyConnection?.maskedKey)
         assertFalse(state.isEditingKey)
-    }
-
-    @Test
-    fun changingProviderClearsKeyAndRequiresConsent() = runTest(dispatcher) {
-        connect()
-        viewModel.beginKeyChange()
-        viewModel.updateApiKey(geminiKey)
-        viewModel.selectProvider(AIProvider.OPENAI)
-        assertEquals("", state.apiKeyInput)
-
-        viewModel.updateApiKey("sk-abcdefghij")
-        viewModel.startConnectionTest()
-        assertTrue(state.isConsentPresented)
     }
 
     @Test
@@ -219,15 +205,15 @@ class SettingsViewModelTest {
 
     @Test
     fun initRestoresStoredConnection() {
-        val connection = AIKeyConnection(AIProvider.OPENAI, "sk-a••••••xyz", 500, 400)
+        val connection = AIKeyConnection(AIProvider.GEMINI, "AIza••••••xyz", 500, 400)
         val restored = SettingsViewModel(
             { _, _ -> null },
             { AIUnavailableReason.UNSUPPORTED },
-            InMemoryAIKeyStore(StoredAIKey("sk-abcdefxyz", connection)),
+            InMemoryAIKeyStore(StoredAIKey("AIzaabcdefxyz", connection)),
         )
 
         assertEquals(AIConnectionState.Connected(connection), restored.uiState.value.aiConnection)
-        assertEquals(AIConsentRecord(AIProvider.OPENAI, 400), restored.uiState.value.consent)
+        assertEquals(AIConsentRecord(AIProvider.GEMINI, 400), restored.uiState.value.consent)
     }
 
     @Test
@@ -263,7 +249,7 @@ class SettingsViewModelTest {
         val restored = SettingsViewModel(
             { _, _ -> null },
             { AIUnavailableReason.UNSUPPORTED },
-            InMemoryAIKeyStore(StoredAIKey("sk-abcdefxyz", AIKeyConnection(AIProvider.OPENAI, "m", 1, 1))),
+            InMemoryAIKeyStore(StoredAIKey("AIzaabcdefxyz", AIKeyConnection(AIProvider.GEMINI, "m", 1, 1))),
             rejections,
         )
         advanceUntilIdle()

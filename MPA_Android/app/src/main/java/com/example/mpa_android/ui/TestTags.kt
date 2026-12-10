@@ -242,7 +242,7 @@ object TestTags {
         const val STORAGE = "informationPrivacyDescription.storage"
         const val READERS = "informationPrivacyDescription.readers"
         const val DELETION = "informationPrivacyDescription.deletion"
-        /** [key]: "onDevice", "gemini", "openAI". */
+        /** [key]: "onDevice", or an [com.example.mpa_android.model.AIProvider] name in lower case ("gemini"). */
         fun reader(key: String) = "informationPrivacyDescription.reader.$key"
         fun readerInUse(key: String) = "informationPrivacyDescription.reader.$key.inUse"
     }

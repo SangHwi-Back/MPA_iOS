@@ -9,14 +9,12 @@ import Foundation
 
 enum AIProvider: String, CaseIterable, Identifiable, Codable {
     case gemini
-    case openAI
 
     var id: String { rawValue }
 
     var displayName: String {
         switch self {
         case .gemini: return "Gemini"
-        case .openAI: return "OpenAI"
         }
     }
 
@@ -24,7 +22,6 @@ enum AIProvider: String, CaseIterable, Identifiable, Codable {
     var companyName: String {
         switch self {
         case .gemini: return "Google"
-        case .openAI: return "OpenAI"
         }
     }
 
@@ -32,7 +29,6 @@ enum AIProvider: String, CaseIterable, Identifiable, Codable {
     var keyPrefixes: [String] {
         switch self {
         case .gemini: return ["AQ.", "AIza"]
-        case .openAI: return ["sk-"]
         }
     }
 
@@ -44,7 +40,6 @@ enum AIProvider: String, CaseIterable, Identifiable, Codable {
     var keyIssueURL: URL {
         switch self {
         case .gemini: return URL(string: "https://aistudio.google.com/apikey")!
-        case .openAI: return URL(string: "https://platform.openai.com/api-keys")!
         }
     }
 }

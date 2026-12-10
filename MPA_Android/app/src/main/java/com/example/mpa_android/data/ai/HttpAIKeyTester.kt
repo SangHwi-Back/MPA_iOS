@@ -18,10 +18,9 @@ import okhttp3.Request
 class HttpAIKeyTester(
     client: OkHttpClient,
     private val geminiBaseUrl: HttpUrl = GEMINI_BASE_URL,
-    private val openAIBaseUrl: HttpUrl = OPENAI_BASE_URL,
 ) : AIKeyTester {
 
-    @Inject constructor(client: OkHttpClient) : this(client, GEMINI_BASE_URL, OPENAI_BASE_URL)
+    @Inject constructor(client: OkHttpClient) : this(client, GEMINI_BASE_URL)
 
     private val client = client.newBuilder().callTimeout(15, TimeUnit.SECONDS).build()
 
@@ -37,17 +36,13 @@ class HttpAIKeyTester(
         AIProvider.GEMINI -> Request.Builder()
             .url(geminiBaseUrl.newBuilder().addPathSegments("v1beta/models").build())
             .header("x-goog-api-key", key)
-        AIProvider.OPENAI -> Request.Builder()
-            .url(openAIBaseUrl.newBuilder().addPathSegments("v1/models").build())
-            .header("Authorization", "Bearer $key")
     }.get().build()
 
     companion object {
         val GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/".toHttpUrl()
-        val OPENAI_BASE_URL = "https://api.openai.com/".toHttpUrl()
 
         /**
-         * Gemini answers a bad key with 400 (API_KEY_INVALID), OpenAI with 401.
+         * Gemini answers a bad key with 400 (API_KEY_INVALID); most other providers use 401.
          * 429 means the key was accepted but is over its limit, so the key works (settings 4.2).
          * Only the status code is read; the body differs between providers and can change.
          */

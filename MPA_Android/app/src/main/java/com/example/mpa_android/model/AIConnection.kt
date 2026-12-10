@@ -10,8 +10,7 @@ enum class AIProvider(
     val keyPrefixes: List<String>,
     val keyIssueUrl: String,
 ) {
-    GEMINI("Gemini", "Google", listOf("AQ.", "AIza"), "https://aistudio.google.com/apikey"),
-    OPENAI("OpenAI", "OpenAI", listOf("sk-"), "https://platform.openai.com/api-keys");
+    GEMINI("Gemini", "Google", listOf("AQ.", "AIza"), "https://aistudio.google.com/apikey");
 
     /** Placeholder of the key field, e.g. "AQ. 또는 AIza로 시작하는 키". */
     val keyHint: String get() = keyPrefixes.joinToString(" 또는 ") + "로 시작하는 키"

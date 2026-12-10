@@ -26,7 +26,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mpa_android.R
-import com.example.mpa_android.model.AIEngine
 import com.example.mpa_android.model.HomeAIStatus
 import com.example.mpa_android.model.HomeSamples
 import com.example.mpa_android.ui.TestTags
@@ -106,7 +105,7 @@ fun HomeFirstRun(state: HomeUiState, actions: HomeActions) {
         val privacy = when (val status = state.aiStatus) {
             is HomeAIStatus.Unavailable -> null
             else -> if (status.engine?.isOnDevice == true) "모든 분석은 이 기기 안에서 이루어져요"
-            else "요약·키워드만 ${if (status.engine == AIEngine.OPENAI_API_KEY) "OpenAI" else "Gemini"}(내 키)로 전송돼요"
+            else "요약·키워드만 Gemini(내 키)로 전송돼요"
         }
         if (privacy != null) {
             Row(

@@ -128,7 +128,7 @@ class HomeAIUseCaseTest {
 
         val result = useCase.getFittingText(
             kind = HomeAITextKind.ADVICE,
-            aiStatus = HomeAIStatus.Available(AIEngine.OPENAI_API_KEY),
+            aiStatus = HomeAIStatus.Available(AIEngine.GEMINI_NANO),
             today = LocalDate.now(),
             sourceIds = text.sourceJournalIds,
             thisWeekEntryIds = emptyList(),

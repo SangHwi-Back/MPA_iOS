@@ -35,9 +35,6 @@ struct HTTPAIKeyTester: AIKeyTesting {
         case .gemini:
             request = URLRequest(url: URL(string: "https://generativelanguage.googleapis.com/v1beta/models")!)
             request.setValue(key, forHTTPHeaderField: "x-goog-api-key")
-        case .openAI:
-            request = URLRequest(url: URL(string: "https://api.openai.com/v1/models")!)
-            request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
         }
         request.httpMethod = "GET"
         request.timeoutInterval = timeout
@@ -45,7 +42,7 @@ struct HTTPAIKeyTester: AIKeyTesting {
         return request
     }
 
-    /// Gemini answers a bad key with 400 (API_KEY_INVALID), OpenAI with 401.
+    /// Gemini answers a bad key with 400 (API_KEY_INVALID); most other providers use 401.
     /// A 429 means the key was accepted and only the quota ran out, so it counts as working (settings 4.2).
     /// The response body is never read.
     static func failure(statusCode: Int) -> AIKeyTestFailure? {

@@ -128,27 +128,4 @@ class SettingsOnDeviceAITest {
 
         assertEquals(AIConnectionState.NotConnected(AIUnavailableReason.SWITCHED_OFF), state.aiConnection)
     }
-
-    @Test
-    fun otherProviderKeyWaitsForConfirmation() = runTest(dispatcher) {
-        deviceReason = AIUnavailableReason.UNSUPPORTED
-        viewModel = makeViewModel()
-        advanceUntilIdle()
-        connect()
-
-        viewModel.beginKeyChange()
-        viewModel.selectProvider(AIProvider.OPENAI)
-        viewModel.updateApiKey("sk-abcdefghij")
-        viewModel.startConnectionTest()
-        viewModel.agreeToConsent()
-        advanceUntilIdle()
-
-        assertEquals(AIChoice.Key(AIProvider.OPENAI), state.pendingAIChange?.to)
-        assertEquals(AIProvider.GEMINI, store.stored?.connection?.provider)
-
-        viewModel.confirmAIChange()
-
-        assertEquals(AIProvider.OPENAI, store.stored?.connection?.provider)
-        assertEquals(AIProvider.OPENAI, state.keyConnection?.provider)
-    }
 }

@@ -42,12 +42,12 @@ class KeystoreAIKeyStoreTest {
     }
 
     @Test
-    fun saveReplacesPreviousProvider() {
+    fun saveReplacesPreviousKey() {
         sut.save(sample(AIProvider.GEMINI, "AIzaTEST123"))
-        val openAI = sample(AIProvider.OPENAI, "sk-TEST123")
-        sut.save(openAI)
+        val replacement = sample(AIProvider.GEMINI, "AQ.TEST456")
+        sut.save(replacement)
 
-        assertEquals(openAI, sut.load())
+        assertEquals(replacement, sut.load())
     }
 
     @Test

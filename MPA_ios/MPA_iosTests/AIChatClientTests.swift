@@ -54,7 +54,7 @@ private final class ChatStubURLProtocol: URLProtocol {
 final class AIChatClientTests: XCTestCase {
     private var session: URLSession!
 
-    private let openAIReply = #"{"choices":[{"message":{"content":"ok"},"finish_reason":"stop"}]}"#
+    private let geminiReply = #"{"candidates":[{"content":{"parts":[{"text":"ok"}]},"finishReason":"STOP"}]}"#
 
     override func setUp() {
         let config = URLSessionConfiguration.ephemeral
@@ -77,10 +77,6 @@ final class AIChatClientTests: XCTestCase {
 
     private func gemini() -> GeminiChatClient {
         GeminiChatClient(key: "AIzaTEST", model: "gemini-test", session: session, retryDelay: .zero)
-    }
-
-    private func openAI() -> OpenAIChatClient {
-        OpenAIChatClient(key: "sk-TEST", model: "gpt-test", session: session, retryDelay: .zero)
     }
 
     private func assertThrows(_ expected: AIChatError.Reason, _ body: () async throws -> String) async {
@@ -125,39 +121,23 @@ final class AIChatClientTests: XCTestCase {
         XCTAssertEqual(ChatStubURLProtocol.requestCount, 1)
     }
 
-    // MARK: - OpenAI
+    // MARK: - Status codes any provider can send
 
-    func testOpenAIRequestAndReply() async throws {
-        respond(200, openAIReply)
-        let reply = try await openAI().chat([.system("sys"), .user("hi")])
-
-        XCTAssertEqual(reply, "ok")
-        let request = ChatStubURLProtocol.lastRequest
-        XCTAssertEqual(request?.url?.absoluteString, "https://api.openai.com/v1/chat/completions")
-        XCTAssertEqual(request?.httpMethod, "POST")
-        XCTAssertEqual(request?.value(forHTTPHeaderField: "Authorization"), "Bearer sk-TEST")
-        let body = try JSONDecoder().decode(OpenAIChatClient.Body.self, from: ChatStubURLProtocol.lastBody ?? Data())
-        XCTAssertEqual(body, OpenAIChatClient.Body(model: "gpt-test", messages: [
-            .init(role: "system", content: "sys"),
-            .init(role: "user", content: "hi"),
-        ]))
-    }
-
-    func testOpenAIInvalidKeyOn401() async {
+    func testUnauthorizedIsInvalidKey() async {
         respond(401, #"{"error":{"message":"Incorrect API key"}}"#)
-        await assertThrows(.invalidKey) { try await self.openAI().chat([.user("hi")]) }
+        await assertThrows(.invalidKey) { try await self.gemini().chat([.user("hi")]) }
         XCTAssertEqual(ChatStubURLProtocol.requestCount, 1)
     }
 
     // MARK: - Retry and errors
 
     func testRateLimitRetriesOnceThenSucceeds() async throws {
-        let reply = openAIReply
+        let reply = geminiReply
         ChatStubURLProtocol.handler = { request in
             let status = ChatStubURLProtocol.requestCount == 1 ? 429 : 200
             return (HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!, Data(reply.utf8))
         }
-        let result = try await openAI().chat([.user("hi")])
+        let result = try await gemini().chat([.user("hi")])
 
         XCTAssertEqual(result, "ok")
         XCTAssertEqual(ChatStubURLProtocol.requestCount, 2)
@@ -165,18 +145,18 @@ final class AIChatClientTests: XCTestCase {
 
     func testServerErrorFailsAfterOneRetry() async {
         respond(500, "")
-        await assertThrows(.failed) { try await self.openAI().chat([.user("hi")]) }
+        await assertThrows(.failed) { try await self.gemini().chat([.user("hi")]) }
         XCTAssertEqual(ChatStubURLProtocol.requestCount, 2)
     }
 
     func testOtherClientErrorFailsWithoutRetry() async {
         respond(404, #"{"error":{"message":"Not found"}}"#)
-        await assertThrows(.failed) { try await self.openAI().chat([.user("hi")]) }
+        await assertThrows(.failed) { try await self.gemini().chat([.user("hi")]) }
         XCTAssertEqual(ChatStubURLProtocol.requestCount, 1)
     }
 
     func testNetworkErrorIsOffline() async {
         ChatStubURLProtocol.handler = { _ in throw URLError(.notConnectedToInternet) }
-        await assertThrows(.offline) { try await self.openAI().chat([.user("hi")]) }
+        await assertThrows(.offline) { try await self.gemini().chat([.user("hi")]) }
     }
 }

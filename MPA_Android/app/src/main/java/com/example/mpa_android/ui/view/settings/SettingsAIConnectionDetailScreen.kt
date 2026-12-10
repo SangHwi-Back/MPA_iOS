@@ -414,33 +414,36 @@ private fun KeyInputSection(state: SettingsUiState, viewModel: SettingsViewModel
     Spacer(Modifier.height(4.dp))
     Column(Modifier.alpha(if (isLocked) 0.38f else 1f)) {
 
-    SingleChoiceSegmentedButtonRow(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = ScreenInset),
-    ) {
-        AIProvider.entries.forEachIndexed { index, provider ->
-            SegmentedButton(
-                selected = state.selectedProvider == provider,
-                onClick = { viewModel.selectProvider(provider) },
-                enabled = !state.isTesting && !isLocked,
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = AIProvider.entries.size),
-                colors = SegmentedButtonDefaults.colors(
-                    activeContainerColor = MPAColor.BRAND_CONTAINER.color(),
-                    activeContentColor = MPAColor.BRAND_ON_CONTAINER.color(),
-                    inactiveContainerColor = Color.Transparent,
-                    inactiveContentColor = MPAColor.TEXT_PRIMARY.color(),
-                ),
-                label = {
-                    Text(
-                        text = provider.displayName,
-                        fontWeight = if (state.selectedProvider == provider) FontWeight.Bold else FontWeight.Normal,
-                    )
-                },
-            )
+    // With one provider there is nothing to choose, so the picker is left out.
+    if (AIProvider.entries.size > 1) {
+        SingleChoiceSegmentedButtonRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = ScreenInset),
+        ) {
+            AIProvider.entries.forEachIndexed { index, provider ->
+                SegmentedButton(
+                    selected = state.selectedProvider == provider,
+                    onClick = { viewModel.selectProvider(provider) },
+                    enabled = !state.isTesting && !isLocked,
+                    shape = SegmentedButtonDefaults.itemShape(index = index, count = AIProvider.entries.size),
+                    colors = SegmentedButtonDefaults.colors(
+                        activeContainerColor = MPAColor.BRAND_CONTAINER.color(),
+                        activeContentColor = MPAColor.BRAND_ON_CONTAINER.color(),
+                        inactiveContainerColor = Color.Transparent,
+                        inactiveContentColor = MPAColor.TEXT_PRIMARY.color(),
+                    ),
+                    label = {
+                        Text(
+                            text = provider.displayName,
+                            fontWeight = if (state.selectedProvider == provider) FontWeight.Bold else FontWeight.Normal,
+                        )
+                    },
+                )
+            }
         }
+        Spacer(Modifier.height(12.dp))
     }
-    Spacer(Modifier.height(12.dp))
 
     KeyField(state, viewModel)
     Spacer(Modifier.height(8.dp))

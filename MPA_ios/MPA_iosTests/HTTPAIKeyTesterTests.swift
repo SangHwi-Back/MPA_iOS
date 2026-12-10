@@ -63,17 +63,6 @@ final class HTTPAIKeyTesterTests: XCTestCase {
         XCTAssertNil(request?.value(forHTTPHeaderField: "Authorization"))
     }
 
-    func testOpenAIRequestUsesModelsEndpointAndBearerHeader() async {
-        respond(200)
-        let result = await sut.test(key: "sk-TEST", provider: .openAI)
-        XCTAssertNil(result)
-        let request = StubURLProtocol.lastRequest
-        XCTAssertEqual(request?.url?.absoluteString, "https://api.openai.com/v1/models")
-        XCTAssertEqual(request?.httpMethod, "GET")
-        XCTAssertEqual(request?.value(forHTTPHeaderField: "Authorization"), "Bearer sk-TEST")
-        XCTAssertNil(request?.value(forHTTPHeaderField: "x-goog-api-key"))
-    }
-
     func testInvalidKeyStatuses() async {
         for status in [400, 401, 403] {
             respond(status)

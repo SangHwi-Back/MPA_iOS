@@ -20,7 +20,7 @@ import java.util.concurrent.TimeUnit
 class AIChatClientTest {
     private lateinit var server: MockWebServer
     private val transport = AIChatTransport(OkHttpClient(), retryDelayMillis = 0)
-    private val openAIReply = """{"choices":[{"message":{"content":"ok"},"finish_reason":"stop"}]}"""
+    private val geminiReply = """{"candidates":[{"content":{"parts":[{"text":"ok"}]},"finishReason":"STOP"}]}"""
 
     @Before
     fun setUp() {
@@ -33,7 +33,6 @@ class AIChatClientTest {
     }
 
     private fun gemini() = GeminiChatClient("AIzaTEST", "gemini-test", transport, server.url("/"))
-    private fun openAI() = OpenAIChatClient("sk-TEST", "gpt-test", transport, server.url("/"))
 
     private fun respond(code: Int, body: String = "") =
         server.enqueue(MockResponse().setResponseCode(code).setBody(body))
@@ -86,33 +85,12 @@ class AIChatClientTest {
         assertEquals(1, server.requestCount)
     }
 
-    // ---- OpenAI ----
+    // ---- Status codes any provider can send ----
 
     @Test
-    fun openAIRequestAndReply() = runTest {
-        respond(200, openAIReply)
-        val reply = openAI().chat(listOf(system("sys"), user("hi")))
-
-        assertEquals("ok", reply)
-        val request = server.takeRequest()
-        assertEquals("/v1/chat/completions", request.path)
-        assertEquals("POST", request.method)
-        assertEquals("Bearer sk-TEST", request.getHeader("Authorization"))
-        val body = JSONObject(request.body.readUtf8())
-        assertEquals("gpt-test", body.getString("model"))
-        val messages = body.getJSONArray("messages")
-        assertEquals(
-            listOf("system" to "sys", "user" to "hi"),
-            (0 until messages.length()).map {
-                messages.getJSONObject(it).getString("role") to messages.getJSONObject(it).getString("content")
-            },
-        )
-    }
-
-    @Test
-    fun openAIInvalidKeyOn401() = runTest {
+    fun unauthorizedIsInvalidKey() = runTest {
         respond(401, """{"error":{"message":"Incorrect API key"}}""")
-        assertReason(AIChatException.Reason.INVALID_KEY) { openAI().chat(listOf(user("hi"))) }
+        assertReason(AIChatException.Reason.INVALID_KEY) { gemini().chat(listOf(user("hi"))) }
         assertEquals(1, server.requestCount)
     }
 
@@ -121,9 +99,9 @@ class AIChatClientTest {
     @Test
     fun rateLimitRetriesOnceThenSucceeds() = runTest {
         respond(429)
-        respond(200, openAIReply)
+        respond(200, geminiReply)
 
-        assertEquals("ok", openAI().chat(listOf(user("hi"))))
+        assertEquals("ok", gemini().chat(listOf(user("hi"))))
         assertEquals(2, server.requestCount)
     }
 
@@ -147,7 +125,7 @@ class AIChatClientTest {
     fun quotaWithoutDetailsReadsRetryAfterHeader() = runTest {
         repeat(2) { server.enqueue(MockResponse().setResponseCode(429).setHeader("Retry-After", "20").setBody("{}")) }
         try {
-            openAI().chat(listOf(user("hi")))
+            gemini().chat(listOf(user("hi")))
             fail("Expected QuotaExceeded")
         } catch (e: AIChatException.QuotaExceeded) {
             assertEquals(null, e.referenceUrl)
@@ -159,36 +137,36 @@ class AIChatClientTest {
     fun serverErrorFailsAfterOneRetry() = runTest {
         respond(500)
         respond(500)
-        assertReason(AIChatException.Reason.FAILED) { openAI().chat(listOf(user("hi"))) }
+        assertReason(AIChatException.Reason.FAILED) { gemini().chat(listOf(user("hi"))) }
         assertEquals(2, server.requestCount)
     }
 
     @Test
     fun otherClientErrorFailsWithoutRetry() = runTest {
         respond(404, """{"error":{"message":"Not found"}}""")
-        assertReason(AIChatException.Reason.FAILED) { openAI().chat(listOf(user("hi"))) }
+        assertReason(AIChatException.Reason.FAILED) { gemini().chat(listOf(user("hi"))) }
         assertEquals(1, server.requestCount)
     }
 
     @Test
     fun networkErrorIsOffline() = runTest {
         server.shutdown()
-        assertReason(AIChatException.Reason.OFFLINE) { openAI().chat(listOf(user("hi"))) }
+        assertReason(AIChatException.Reason.OFFLINE) { gemini().chat(listOf(user("hi"))) }
     }
 
     @Test
     fun slowReplyOutlivesTheClientReadTimeout() = runTest {
         val transport = AIChatTransport(OkHttpClient.Builder().readTimeout(100, TimeUnit.MILLISECONDS).build(), retryDelayMillis = 0)
-        val client = OpenAIChatClient("sk-TEST", "gpt-test", transport, server.url("/"))
-        server.enqueue(MockResponse().setResponseCode(200).setBody(openAIReply).setHeadersDelay(500, TimeUnit.MILLISECONDS))
+        val client = GeminiChatClient("AIzaTEST", "gemini-test", transport, server.url("/"))
+        server.enqueue(MockResponse().setResponseCode(200).setBody(geminiReply).setHeadersDelay(500, TimeUnit.MILLISECONDS))
         assertEquals("ok", client.chat(listOf(user("hi"))))
     }
 
     @Test
     fun callTimeoutIsFailedNotOffline() = runTest {
         val transport = AIChatTransport(OkHttpClient(), retryDelayMillis = 0, callTimeoutMillis = 200)
-        val client = OpenAIChatClient("sk-TEST", "gpt-test", transport, server.url("/"))
-        server.enqueue(MockResponse().setResponseCode(200).setBody(openAIReply).setHeadersDelay(2, TimeUnit.SECONDS))
+        val client = GeminiChatClient("AIzaTEST", "gemini-test", transport, server.url("/"))
+        server.enqueue(MockResponse().setResponseCode(200).setBody(geminiReply).setHeadersDelay(2, TimeUnit.SECONDS))
         assertReason(AIChatException.Reason.FAILED) { client.chat(listOf(user("hi"))) }
         assertEquals(1, server.requestCount)
     }

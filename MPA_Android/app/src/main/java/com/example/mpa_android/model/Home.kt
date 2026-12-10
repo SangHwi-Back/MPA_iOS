@@ -11,7 +11,6 @@ import kotlin.time.Duration.Companion.seconds
 val AIProvider.engine: AIEngine
     get() = when (this) {
         AIProvider.GEMINI -> AIEngine.GEMINI_API_KEY
-        AIProvider.OPENAI -> AIEngine.OPENAI_API_KEY
     }
 
 private const val AIChatExceptionInvalidKeyHomeMessage      = "API 키가 올바르지 않아요."

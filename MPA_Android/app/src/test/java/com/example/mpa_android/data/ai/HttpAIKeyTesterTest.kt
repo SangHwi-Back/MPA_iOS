@@ -20,7 +20,7 @@ class HttpAIKeyTesterTest {
     @Before
     fun setUp() {
         server = MockWebServer().apply { start() }
-        tester = HttpAIKeyTester(OkHttpClient(), server.url("/"), server.url("/"))
+        tester = HttpAIKeyTester(OkHttpClient(), server.url("/"))
     }
 
     @After
@@ -40,18 +40,6 @@ class HttpAIKeyTesterTest {
         assertEquals("GET", request.method)
         assertEquals("AIzaTEST", request.getHeader("x-goog-api-key"))
         assertNull(request.getHeader("Authorization"))
-    }
-
-    @Test
-    fun openAIRequestUsesModelsPathAndBearerHeader() = runTest {
-        respond(200)
-        assertNull(tester.test("sk-TEST", AIProvider.OPENAI))
-
-        val request = server.takeRequest()
-        assertEquals("/v1/models", request.path)
-        assertEquals("GET", request.method)
-        assertEquals("Bearer sk-TEST", request.getHeader("Authorization"))
-        assertNull(request.getHeader("x-goog-api-key"))
     }
 
     @Test

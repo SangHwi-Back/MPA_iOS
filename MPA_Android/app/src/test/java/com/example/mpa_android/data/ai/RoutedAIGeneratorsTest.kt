@@ -124,22 +124,22 @@ class RoutedAIGeneratorsTest {
         var lookups = 0
         client.reply = "오늘 가장 오래 머문 생각은 무엇이었나요?\n"
         val generator = RoutedHomeAIGenerator(
-            route = { AIRoute.ApiKey(client, AIEngine.OPENAI_API_KEY) },
+            route = { AIRoute.ApiKey(client, AIEngine.GEMINI_API_KEY) },
             rejections = rejections,
             lookup = { lookups++; emptyList() },
             device = StubHomeAIGenerator(delayMillis = 0),
         )
 
-        assertEquals("오늘 가장 오래 머문 생각은 무엇이었나요?", generator.writingPrompt(AIEngine.OPENAI_API_KEY))
+        assertEquals("오늘 가장 오래 머문 생각은 무엇이었나요?", generator.writingPrompt(AIEngine.GEMINI_API_KEY))
         assertEquals(0, lookups)
     }
 
     @Test
     fun weeklySummaryUsesKeyEngineAndSources() = runTest {
-        val text = home(AIRoute.ApiKey(client, AIEngine.OPENAI_API_KEY))
-            .weeklySummary(listOf(a.id, b.id), AIEngine.OPENAI_API_KEY)
+        val text = home(AIRoute.ApiKey(client, AIEngine.GEMINI_API_KEY))
+            .weeklySummary(listOf(a.id, b.id), AIEngine.GEMINI_API_KEY)
 
-        assertEquals(AIEngine.OPENAI_API_KEY, text.engine)
+        assertEquals(AIEngine.GEMINI_API_KEY, text.engine)
         assertEquals(listOf(b.id, a.id), text.sourceJournalIds)
     }
 
@@ -188,13 +188,13 @@ class RoutedAIGeneratorsTest {
     fun commentUsesEntryAsSource() = runTest {
         val id = Uuid.random()
         val generator = RoutedJournalCommentGenerator(
-            route = { AIRoute.ApiKey(client, AIEngine.OPENAI_API_KEY) },
+            route = { AIRoute.ApiKey(client, AIEngine.GEMINI_API_KEY) },
             rejections = rejections,
             device = { _, _, _ -> error("device not expected") },
         )
         val text = generator.comment(id, title = "", body = "본문")
 
-        assertEquals(AIEngine.OPENAI_API_KEY, text.engine)
+        assertEquals(AIEngine.GEMINI_API_KEY, text.engine)
         assertEquals(listOf(id), text.sourceJournalIds)
         val user = client.received.single().last().content
         assertTrue(user.contains("제목: (없음)"))
@@ -224,10 +224,10 @@ class RoutedAIGeneratorsTest {
         )
         assertEquals(AIRoute.Device, provider.current())
 
-        provider.saveConnection("sk-abcdefxyz", com.example.mpa_android.model.AIKeyConnection(
-            com.example.mpa_android.model.AIProvider.OPENAI, "masked", 1, 1,
+        provider.saveConnection("AIzaabcdefxyz", com.example.mpa_android.model.AIKeyConnection(
+            com.example.mpa_android.model.AIProvider.GEMINI, "masked", 1, 1,
         ))
-        assertEquals(AIEngine.OPENAI_API_KEY, (provider.current() as AIRoute.ApiKey).engine)
+        assertEquals(AIEngine.GEMINI_API_KEY, (provider.current() as AIRoute.ApiKey).engine)
 
         provider.disconnect()
         assertEquals(AIRoute.Device, provider.current())

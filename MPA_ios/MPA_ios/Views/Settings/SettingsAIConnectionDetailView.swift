@@ -218,13 +218,16 @@ struct SettingsAIConnectionDetailView: View {
 
             detailCard {
                 VStack(alignment: .leading, spacing: 14) {
-                    Picker("제공자", selection: $viewModel.selectedProvider) {
-                        ForEach(AIProvider.allCases) { provider in
-                            Text(provider.displayName).tag(provider)
+                    // With one provider there is nothing to choose, so the picker is left out.
+                    if AIProvider.allCases.count > 1 {
+                        Picker("제공자", selection: $viewModel.selectedProvider) {
+                            ForEach(AIProvider.allCases) { provider in
+                                Text(provider.displayName).tag(provider)
+                            }
                         }
+                        .pickerStyle(.segmented)
+                        .disabled(viewModel.isTesting)
                     }
-                    .pickerStyle(.segmented)
-                    .disabled(viewModel.isTesting)
 
                     keyField
 

@@ -46,12 +46,12 @@ final class KeychainAIKeyStoreTests: XCTestCase {
         XCTAssertEqual(sut.load(), stored)
     }
 
-    func testSaveReplacesPreviousProvider() throws {
+    func testSaveReplacesPreviousKey() throws {
         try sut.save(sample(.gemini, key: "AIzaTEST123"))
-        let openAI = sample(.openAI, key: "sk-TEST123")
-        try sut.save(openAI)
+        let replacement = sample(.gemini, key: "AQ.TEST456")
+        try sut.save(replacement)
 
-        XCTAssertEqual(sut.load(), openAI)
+        XCTAssertEqual(sut.load(), replacement)
     }
 
     func testDeleteRemovesKey() throws {

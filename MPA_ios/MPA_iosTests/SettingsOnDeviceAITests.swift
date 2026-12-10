@@ -109,24 +109,4 @@ final class SettingsOnDeviceAITests: XCTestCase {
 
         XCTAssertEqual(sut.aiConnection, .notConnected(.switchedOff))
     }
-
-    func testOtherProviderKeyWaitsForConfirmation() async {
-        deviceReason = .unsupported
-        sut = makeSUT()
-        await connect()
-
-        sut.beginKeyChange()
-        sut.selectedProvider = .openAI
-        sut.apiKeyInput = "sk-abcdefghij"
-        await sut.startConnectionTest()
-        await sut.agreeToConsent()
-
-        XCTAssertEqual(sut.pendingAIChange?.to, .key(.openAI))
-        XCTAssertEqual(store.stored?.connection.provider, .gemini)
-
-        sut.confirmAIChange()
-
-        XCTAssertEqual(store.stored?.connection.provider, .openAI)
-        XCTAssertEqual(sut.aiConnection.keyConnection?.provider, .openAI)
-    }
 }

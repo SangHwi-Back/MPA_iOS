@@ -59,12 +59,10 @@ fun interface AIChatClient {
 val AIProvider.defaultChatModel: String
     get() = when (this) {
         AIProvider.GEMINI -> "gemini-3.8-flash"
-        AIProvider.OPENAI -> "gpt-5.4-mini"
     }
 
 fun AIProvider.chatClient(key: String, client: OkHttpClient): AIChatClient = when (this) {
     AIProvider.GEMINI -> GeminiChatClient(key, defaultChatModel, AIChatTransport(client))
-    AIProvider.OPENAI -> OpenAIChatClient(key, defaultChatModel, AIChatTransport(client))
 }
 
 // ---- HTTP ----
@@ -216,42 +214,5 @@ class GeminiChatClient(
     private fun content(role: String?, text: String) = JSONObject().apply {
         if (role != null) put("role", role)
         put("parts", JSONArray().put(JSONObject().put("text", text)))
-    }
-}
-
-// ---- OpenAI ----
-
-/** `POST /v1/chat/completions`. Same message shape as Ollama. */
-class OpenAIChatClient(
-    private val key: String,
-    private val model: String,
-    private val transport: AIChatTransport,
-    private val baseUrl: HttpUrl = "https://api.openai.com/".toHttpUrl(),
-) : AIChatClient {
-
-    override suspend fun chat(messages: List<AIChatMessage>): String {
-        val body = transport.send(request(messages))
-        return parse(body) {
-            val choice = JSONObject(body).optJSONArray("choices")?.optJSONObject(0)
-                ?: throw AIChatException.Failed(body)
-            val message = choice.getJSONObject("message")
-            val refused = message.has("refusal") && !message.isNull("refusal")
-            if (choice.optString("finish_reason") == "content_filter" || refused) {
-                throw AIChatException.Blocked(body)
-            }
-            val text = if (message.isNull("content")) "" else message.optString("content")
-            text.ifEmpty { throw AIChatException.Failed(body) }
-        }
-    }
-
-    internal fun request(messages: List<AIChatMessage>): Request {
-        val body = JSONObject()
-            .put("model", model)
-            .put("messages", JSONArray(messages.map { JSONObject().put("role", it.role.value).put("content", it.content) }))
-        return Request.Builder()
-            .url(baseUrl.newBuilder().addPathSegments("v1/chat/completions").build())
-            .header("Authorization", "Bearer $key")
-            .post(body.toString().toRequestBody(JSON))
-            .build()
     }
 }

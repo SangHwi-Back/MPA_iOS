@@ -208,5 +208,4 @@ enum class AIEngine(
     APPLE_INTELLIGENCE("✦ Apple Intelligence로 기기에서 생성됨", isOnDevice = true),
     GEMINI_NANO("✦ 기기 내 AI로 생성됨", isOnDevice = true),
     GEMINI_API_KEY("✦ Gemini (내 API 키)", isOnDevice = false),
-    OPENAI_API_KEY("✦ OpenAI (내 API 키)", isOnDevice = false),
 }

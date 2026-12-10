@@ -58,14 +58,12 @@ extension AIProvider {
     var defaultChatModel: String {
         switch self {
         case .gemini: return "gemini-3.8-flash"
-        case .openAI: return "gpt-5.4-mini"
         }
     }
 
     func chatClient(key: String, session: URLSession = .shared) -> any AIChatClient {
         switch self {
         case .gemini: return GeminiChatClient(key: key, model: defaultChatModel, session: session)
-        case .openAI: return OpenAIChatClient(key: key, model: defaultChatModel, session: session)
         }
     }
 }
@@ -233,67 +231,5 @@ struct GeminiChatClient: AIChatClient {
         }
         var candidates: [Candidate]?
         var promptFeedback: Feedback?
-    }
-}
-
-// MARK: - OpenAI
-
-/// `POST /v1/chat/completions`. Same message shape as Ollama.
-struct OpenAIChatClient: AIChatClient {
-    let key: String
-    let model: String
-    var transport: AIChatTransport
-
-    init(key: String, model: String, session: URLSession = .shared, retryDelay: Duration = .seconds(1)) {
-        self.key = key
-        self.model = model
-        self.transport = AIChatTransport(session: session, retryDelay: retryDelay)
-    }
-
-    func chat(_ messages: [AIChatMessage]) async throws -> String {
-        let data = try await transport.send(try request(messages))
-        let body = String(decoding: data, as: UTF8.self)
-        guard let response = try? JSONDecoder().decode(Response.self, from: data),
-              let choice = response.choices.first else { throw AIChatError.failed(body: body) }
-        if choice.finishReason == "content_filter" || choice.message.refusal != nil { throw AIChatError.blocked(body: body) }
-        guard let text = choice.message.content, !text.isEmpty else { throw AIChatError.failed(body: body) }
-        return text
-    }
-
-    func request(_ messages: [AIChatMessage]) throws -> URLRequest {
-        var request = URLRequest(url: URL(string: "https://api.openai.com/v1/chat/completions")!)
-        request.httpMethod = "POST"
-        request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        let body = Body(model: model, messages: messages.map { Message(role: $0.role.rawValue, content: $0.content) })
-        request.httpBody = try JSONEncoder().encode(body)
-        return request
-    }
-
-    struct Body: Codable, Equatable {
-        var model: String
-        var messages: [Message]
-    }
-
-    struct Message: Codable, Equatable {
-        var role: String
-        var content: String
-    }
-
-    private struct Response: Decodable {
-        struct Choice: Decodable {
-            struct Reply: Decodable {
-                var content: String?
-                var refusal: String?
-            }
-            var message: Reply
-            var finishReason: String?
-
-            enum CodingKeys: String, CodingKey {
-                case message
-                case finishReason = "finish_reason"
-            }
-        }
-        var choices: [Choice]
     }
 }
