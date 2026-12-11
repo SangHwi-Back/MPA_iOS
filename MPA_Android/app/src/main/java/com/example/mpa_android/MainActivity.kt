@@ -261,7 +261,9 @@ fun App() {
                 currentRoute != TabDestination.SETTINGS.route &&
                 currentRoute != SETTINGS_AI_CONNECTION_ROUTE &&
                 currentRoute != SETTINGS_PRIVACY_DESCRIPTION_ROUTE &&
-                currentRoute != PRINCIPLE_DETAIL_PATTERN
+                currentRoute != PRINCIPLE_DETAIL_PATTERN &&
+                currentRoute != JOURNAL_DETAIL_PATTERN &&
+                currentRoute?.startsWith(JOURNAL_EDITOR_ROUTE) != true
             ) {
                 WriteJournalFloatingActionButton(
                     isHome = currentRoute == TabDestination.TODAY.route,

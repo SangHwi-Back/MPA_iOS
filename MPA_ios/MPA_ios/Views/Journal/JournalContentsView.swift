@@ -20,6 +20,12 @@ struct JournalContentsView: View {
     
     /// The tablet draws its own title row, and search takes over the top of the phone screen.
     private var isNavigationBarHidden: Bool { isRegular || viewModel.isSearchActive }
+    /// The button writes today's entry, so it hides while the calendar shows another day.
+    private var isNewJournalButtonHidden: Bool {
+        !viewModel.entries.isEmpty
+            && viewModel.viewMode == .calendar
+            && !Calendar.current.isDate(viewModel.selectedDate, inSameDayAs: viewModel.today)
+    }
     /// Should show Tablet-contents or not
     private var isRegular: Bool { horizontalSizeClass == .regular }
     
@@ -77,7 +83,7 @@ struct JournalContentsView: View {
         .accessibilityIdentifier(AccessibilityID.Journal.screen)
         .navigationTitle("기록")
         .toolbar {
-            if !isNavigationBarHidden {
+            if !isNavigationBarHidden && !isNewJournalButtonHidden {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         onOpenEditor(viewModel.today)

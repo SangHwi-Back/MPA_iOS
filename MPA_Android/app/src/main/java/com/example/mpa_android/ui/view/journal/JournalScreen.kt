@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -90,6 +91,9 @@ private fun Journal.searchSnippet(query: String): String {
     val sentenceBreak = text.lastIndexOf(". ", match)
     return "…" + text.substring(if (sentenceBreak >= 0) sentenceBreak + 2 else match)
 }
+
+/** Window widths below this are phones in portrait (M3 compact). */
+private const val COMPACT_MAX_WIDTH_DP = 600
 
 internal data class JournalActions(
     val onSetViewMode: (JournalViewMode) -> Unit = {},
@@ -205,6 +209,9 @@ private fun JournalContent(
     var selectedDate by remember { mutableStateOf(initialSelectedDate) }
     var displayedMonth by remember { mutableStateOf(YearMonth.from(initialSelectedDate)) }
     val isEmpty = journals.isEmpty()
+    // Phone portrait: the FAB writes today's entry, so it hides while the calendar shows another day.
+    val isFabHidden = LocalConfiguration.current.screenWidthDp < COMPACT_MAX_WIDTH_DP &&
+        !isEmpty && viewMode == JournalViewMode.CALENDAR && selectedDate != today
     val isListScrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
 
     LaunchedEffect(scrollToTopSignal) {
@@ -295,15 +302,17 @@ private fun JournalContent(
                 .padding(16.dp),
             horizontalAlignment = Alignment.End,
         ) {
-            JournalFab(
-                label = if (isEmpty) "첫 일기 쓰기" else "쓰기",
-                // Empty: always the extended "첫 일기 쓰기". Calendar: the small icon FAB (4.4).
-                // List: shrinks to the icon once the list scrolls down (3.2).
-                expanded = isEmpty || (viewMode == JournalViewMode.LIST && !isListScrolled),
-                isEmphasized = isEmpty,
-                onClick = { actions.onWrite(today) },
-                modifier = Modifier.testTag(if (isEmpty) TestTags.Journal.EMPTY_WRITE else TestTags.Journal.NEW_JOURNAL_BUTTON),
-            )
+            if (!isFabHidden) {
+                JournalFab(
+                    label = if (isEmpty) "첫 일기 쓰기" else "쓰기",
+                    // Empty: always the extended "첫 일기 쓰기". Calendar: the small icon FAB (4.4).
+                    // List: shrinks to the icon once the list scrolls down (3.2).
+                    expanded = isEmpty || (viewMode == JournalViewMode.LIST && !isListScrolled),
+                    isEmphasized = isEmpty,
+                    onClick = { actions.onWrite(today) },
+                    modifier = Modifier.testTag(if (isEmpty) TestTags.Journal.EMPTY_WRITE else TestTags.Journal.NEW_JOURNAL_BUTTON),
+                )
+            }
             SnackbarHost(
                 hostState = snackbarHostState,
                 modifier = Modifier
