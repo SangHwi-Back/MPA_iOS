@@ -218,16 +218,10 @@ struct SettingsAIConnectionDetailView: View {
 
             detailCard {
                 VStack(alignment: .leading, spacing: 14) {
-                    // With one provider there is nothing to choose, so the picker is left out.
-                    if AIProvider.allCases.count > 1 {
-                        Picker("제공자", selection: $viewModel.selectedProvider) {
-                            ForEach(AIProvider.allCases) { provider in
-                                Text(provider.displayName).tag(provider)
-                            }
-                        }
-                        .pickerStyle(.segmented)
-                        .disabled(viewModel.isTesting)
-                    }
+                    // Only Gemini keys are supported, so a read-only line replaces the provider picker.
+                    Text("Gemini API 키만 연결할 수 있어요.")
+                        .font(.system(size: 15))
+                        .foregroundStyle(Color.TEXT_SECONDARY)
 
                     keyField
 
@@ -634,14 +628,14 @@ struct SettingsAIConsentSheet: View {
                     .padding(.bottom, 4)
                     .accessibilityHidden(true)
 
-                Text("일기 내용이 \(provider.companyName) 서버로 전송돼요")
+                Text("일기 내용이 Google 서버로 전송돼요")
                     .font(.system(size: 22, weight: .semibold, design: .serif))
                     .foregroundStyle(Color.TEXT_PRIMARY)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier(AccessibilityID.AIConsentSheet.title)
 
-                Text("AI 분석을 위해 일기 내용이 선택한 제공자(\(provider.companyName)) 서버로 전송됩니다. 요금과 데이터 처리는 입력한 키의 계정 정책을 따릅니다.")
+                Text("AI 분석을 위해 일기 내용이 Google 서버로 전송됩니다. 요금과 데이터 처리는 입력한 키의 계정 정책을 따릅니다.")
                     .font(.system(size: 15))
                     .lineSpacing(5)
                     .foregroundStyle(Color.TEXT_PRIMARY)

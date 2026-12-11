@@ -37,9 +37,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -414,36 +411,14 @@ private fun KeyInputSection(state: SettingsUiState, viewModel: SettingsViewModel
     Spacer(Modifier.height(4.dp))
     Column(Modifier.alpha(if (isLocked) 0.38f else 1f)) {
 
-    // With one provider there is nothing to choose, so the picker is left out.
-    if (AIProvider.entries.size > 1) {
-        SingleChoiceSegmentedButtonRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = ScreenInset),
-        ) {
-            AIProvider.entries.forEachIndexed { index, provider ->
-                SegmentedButton(
-                    selected = state.selectedProvider == provider,
-                    onClick = { viewModel.selectProvider(provider) },
-                    enabled = !state.isTesting && !isLocked,
-                    shape = SegmentedButtonDefaults.itemShape(index = index, count = AIProvider.entries.size),
-                    colors = SegmentedButtonDefaults.colors(
-                        activeContainerColor = MPAColor.BRAND_CONTAINER.color(),
-                        activeContentColor = MPAColor.BRAND_ON_CONTAINER.color(),
-                        inactiveContainerColor = Color.Transparent,
-                        inactiveContentColor = MPAColor.TEXT_PRIMARY.color(),
-                    ),
-                    label = {
-                        Text(
-                            text = provider.displayName,
-                            fontWeight = if (state.selectedProvider == provider) FontWeight.Bold else FontWeight.Normal,
-                        )
-                    },
-                )
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-    }
+    // Only Gemini keys are supported, so a read-only line replaces the provider picker.
+    Text(
+        text = "Gemini API 키만 연결할 수 있어요.",
+        fontSize = 15.sp,
+        color = MPAColor.TEXT_SECONDARY.color(),
+        modifier = Modifier.padding(horizontal = SettingsGutter),
+    )
+    Spacer(Modifier.height(12.dp))
 
     KeyField(state, viewModel)
     Spacer(Modifier.height(8.dp))
@@ -758,7 +733,7 @@ private fun ConsentSheetContent(
             )
             Spacer(Modifier.height(12.dp))
             Text(
-                text = "일기 내용이 ${provider.companyName} 서버로 전송돼요",
+                text = "일기 내용이 Google 서버로 전송돼요",
                 modifier = Modifier.testTag(TestTags.AIConsentSheet.TITLE),
                 fontFamily = FontFamily.Serif,
                 fontWeight = FontWeight.SemiBold,
@@ -767,7 +742,7 @@ private fun ConsentSheetContent(
             )
             Spacer(Modifier.height(10.dp))
             Text(
-                text = "AI 분석을 위해 일기 내용이 선택한 제공자(${provider.companyName}) 서버로 전송됩니다. 요금과 데이터 처리는 입력한 키의 계정 정책을 따릅니다.",
+                text = "AI 분석을 위해 일기 내용이 Google 서버로 전송됩니다. 요금과 데이터 처리는 입력한 키의 계정 정책을 따릅니다.",
                 modifier = Modifier.testTag(TestTags.AIConsentSheet.MESSAGE),
                 fontSize = 15.sp,
                 lineHeight = 23.sp,

@@ -260,18 +260,40 @@ final class JournalViewModel {
         entries.first { Calendar.current.isDate($0.day, inSameDayAs: day) }
     }
 
+    /// Every day that holds an entry. The day picker (Part C 3.10) blocks these, except the edited entry's own day.
+    var entryDays: Set<Date> {
+        Set(entries.map { Calendar.current.startOfDay(for: $0.day) })
+    }
+
     // MARK: - Mutations
 
     /// Stores a new journal, or saves the changes made to one that is already stored.
     func save(_ journal: Journal) {
+        releaseDay(journal.day, for: journal)
         try? journals.save(journal)
+    }
+
+    /// One entry per day: the entry waiting in the undo toast still holds its day in storage.
+    /// When `journal` moves onto that day, the deletion is committed first so the day is free.
+    func releaseDay(_ day: Date, for journal: Journal) {
+        guard let pending = pendingDeletion?.journal, pending.id != journal.id,
+              Calendar.current.isDate(pending.day, inSameDayAs: day) else { return }
+        commitPendingDeletion()
     }
 
     /// First save of a new entry: stores it, then extracts keywords without asking.
     /// The entry stays saved when extraction fails; detail offers a reload.
-    func saveNew(_ journal: Journal) {
+    ///
+    /// One entry per day (Part A 6): when another entry already holds that day, nothing is stored
+    /// and that entry is returned so the caller can open it instead.
+    @discardableResult
+    func saveNew(_ journal: Journal) -> Journal? {
+        if let existing = self.journal(on: journal.day), existing.id != journal.id {
+            return existing
+        }
         save(journal)
         Task { await reloadKeywords(for: journal) }
+        return nil
     }
 
     /// Why the last extraction of an entry failed (3.3). A call result: kept only while the app runs,

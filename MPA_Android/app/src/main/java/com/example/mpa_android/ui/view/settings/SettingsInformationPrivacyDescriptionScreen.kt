@@ -127,7 +127,7 @@ fun SettingsInformationPrivacyDescriptionScreen(
                 listOf(
                     "일기를 지우면 실행 취소 시간이 지난 뒤 이 기기에서 완전히 지워져요.",
                     "앱을 삭제하면 기기에 있던 일기도 함께 지워져요. 필요하면 먼저 ‘기록 내보내기’로 파일을 저장해 두세요.",
-                    "이미 ${AIProvider.entries.joinToString("·") { it.displayName }}로 보낸 내용은 각 제공자의 정책에 따라 처리돼요.",
+                    "이미 Gemini로 보낸 내용은 Google의 정책에 따라 처리돼요.",
                 ),
                 modifier = Modifier.testTag(TestTags.InformationPrivacyDescription.DELETION),
             )

@@ -18,6 +18,9 @@ final class InMemoryJournalRepository: JournalRepository {
     }
 
     func save(_ journal: Journal) throws {
+        if let existing = entry(conflictingWith: journal) {
+            throw JournalRepositoryError.dayTaken(existing.id)
+        }
         if !journals.contains(where: { $0.id == journal.id }) {
             journals = Self.newestFirst(journals + [journal])
         }

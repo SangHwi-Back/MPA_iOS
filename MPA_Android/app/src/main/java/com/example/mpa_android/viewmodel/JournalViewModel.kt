@@ -70,12 +70,38 @@ class JournalViewModel @Inject constructor(
 
     /** Stores a new journal, or saves the changes made to one that is already stored. */
     fun save(journal: Journal) {
-        viewModelScope.launch { useCase.save(journal) }
+        viewModelScope.launch {
+            releaseDay(journal)
+            useCase.save(journal)
+        }
     }
 
-    /** First save of a new entry: stores it, then extracts keywords without asking. */
-    fun saveNew(journal: Journal) {
-        useCase.reloadKeywords(journal)
+    /**
+     * One entry per day: the entry waiting on the undo snackbar still holds its day in the database.
+     * When [journal] moves onto that day, the deletion is committed first so the day is free.
+     */
+    private suspend fun releaseDay(journal: Journal) {
+        val pending = _pendingDeletion.value?.takeIf { it.id != journal.id && it.day == journal.day } ?: return
+        _pendingDeletion.value = null
+        useCase.delete(pending.id)
+        hiddenIds.update { it - pending.id }
+    }
+
+    /** Every day that holds an entry. The day picker (Part C 3.10) blocks these, except the edited entry's own day. */
+    fun entryDays(): Set<LocalDate> = visibleJournals.value.mapTo(mutableSetOf()) { it.day }
+
+    /**
+     * First save of a new entry: stores it, then extracts keywords without asking.
+     * One entry per day (Part A 6): when another entry already holds that day, nothing is stored
+     * and that entry is returned so the caller can open it instead.
+     */
+    fun saveNew(journal: Journal): Journal? {
+        journal(on = journal.day)?.takeIf { it.id != journal.id }?.let { return it }
+        viewModelScope.launch {
+            releaseDay(journal)
+            useCase.reloadKeywords(journal)
+        }
+        return null
     }
 
     /** Extraction without storing, for the editor's reload of text that is not saved yet. */

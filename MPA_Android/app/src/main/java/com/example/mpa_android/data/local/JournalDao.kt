@@ -21,6 +21,10 @@ interface JournalDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertJournal(journal: JournalEntity)
 
+    /** The id of the entry other than [excludingId] written on [day], if any. `day` is unique (one entry per day). */
+    @Query("SELECT id FROM journals WHERE day = :day AND id != :excludingId LIMIT 1")
+    suspend fun journalIdOn(day: String, excludingId: String): String?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertPhotos(photos: List<JournalPhotoEntity>)
 

@@ -14,7 +14,7 @@ import SwiftData
 final class Journal {
     private(set) var id: UUID
     /// The day this entry belongs to (start of day, local calendar).
-    /// Users can change it from the editor's date button. Several entries per day are allowed.
+    /// Users can change it from the editor's date button. Unique: one entry per day (spec Part A 6).
     var day: Date
     /// When the entry was first saved (shown as "오후 9:40" in detail).
     private(set) var createdAt: Date

@@ -10,7 +10,7 @@ import SwiftData
 
 /// `JournalRepository` backed by SwiftData.
 ///
-/// `save(_:)`, `delete(_:)` and `reload()` come from `PersistenceRepositoryUseCase`;
+/// `delete(_:)` and `reload()` come from `PersistenceRepositoryUseCase`;
 /// they write to `mainContext` and then refresh `items`.
 @MainActor
 @Observable
@@ -32,6 +32,22 @@ final class SwiftDataJournalRepository: JournalRepository, PersistenceRepository
 
     init(context: ModelContext) {
         self.mainContext = context
+        reload()
+    }
+
+    /// `day` is unique: refuses a second entry for a day, then stores as `PersistenceRepositoryUseCase.save` does.
+    func save(_ journal: Journal) throws {
+        if let existing = entry(conflictingWith: journal) {
+            throw JournalRepositoryError.dayTaken(existing.id)
+        }
+        mainContext.insert(journal)
+#if DEBUG
+        do { try mainContext.save() } catch {
+            fatalError(error.localizedDescription)
+        }
+#else
+        try mainContext.save()
+#endif
         reload()
     }
 }
