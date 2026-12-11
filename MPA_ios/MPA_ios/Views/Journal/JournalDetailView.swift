@@ -57,7 +57,6 @@ struct JournalDetailView: View {
     @State private var titleBottom: CGFloat?
     @State private var isTitleScrolledAway = false
     @State private var isDatePickerPresented = false
-    @State private var pendingDay = Date.now
     @Environment(\.openURL) private var openURL
     @Environment(\.isAIConnected) private var isAIConnected
 
@@ -372,7 +371,6 @@ struct JournalDetailView: View {
                 }
                 .accessibilityIdentifier(AccessibilityID.Detail.menuShare)
                 Button {
-                    pendingDay = journal.day
                     isDatePickerPresented = true
                 } label: {
                     Label("날짜 변경", systemImage: "calendar")
@@ -426,32 +424,35 @@ struct JournalDetailView: View {
         }
     }
 
+    /// Part C 3.10, shared with the editor: picking a day applies it at once.
+    /// Days that hold another entry cannot be picked; this entry's own day can.
     private var datePickerSheet: some View {
         NavigationStack {
-            DatePicker("날짜", selection: $pendingDay, in: ...journalViewModel.today, displayedComponents: .date)
-                .datePickerStyle(.graphical)
-                .accessibilityIdentifier(AccessibilityID.Detail.datePickerCalendar)
-                .tint(Color.BRAND_PRIMARY)
-                .padding(.horizontal, 16)
-                .navigationTitle("날짜 변경")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("취소") { isDatePickerPresented = false }
-                            .accessibilityIdentifier(AccessibilityID.Detail.datePickerCancel)
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("완료") {
-                            model.changeDay(to: pendingDay)
-                            isDatePickerPresented = false
-                        }
-                        .accessibilityIdentifier(AccessibilityID.Detail.datePickerConfirm)
-                    }
+            JournalDayPickerView(
+                selection: journal.day,
+                today: journalViewModel.today,
+                entryDays: journalViewModel.entryDays,
+                ownDay: journal.day
+            ) { picked in
+                journalViewModel.releaseDay(picked, for: journal)
+                model.changeDay(to: picked)
+                isDatePickerPresented = false
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier(AccessibilityID.Detail.datePickerCalendar)
+            .navigationTitle("날짜 변경")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("취소") { isDatePickerPresented = false }
+                        .accessibilityIdentifier(AccessibilityID.Detail.datePickerCancel)
                 }
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityID.Detail.datePicker)
-        .presentationDetents([.medium, .large])
+        // Tall enough for the whole month; the calendar scrolls when the screen is shorter.
+        .presentationDetents([.height(640)])
     }
 }
 

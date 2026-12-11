@@ -202,6 +202,13 @@ enum AccessibilityID {
         static let datePickerCalendar = "editor.datePicker.calendar"
         static let datePickerCancel = "editor.datePicker.cancel"
         static let datePickerConfirm = "editor.datePicker.confirm"
+        // Shared day picker (JournalDayPickerView) — also used by detail's "날짜 변경".
+        // Month, prev, next and day are Android only: UICalendarView draws these itself.
+        static let datePickerMonth = "editor.datePicker.month"
+        static let datePickerPrev = "editor.datePicker.prev"
+        static let datePickerNext = "editor.datePicker.next"
+        static func datePickerDay(_ date: Date) -> String { "editor.datePicker.day.\(AccessibilityID.dayKey(date))" }
+        static let datePickerHint = "editor.datePicker.hint"
     }
 
     // Settings › 설정 목록

@@ -340,8 +340,16 @@ private fun JournalDetailContent(
     }
 
     if (isDatePickerVisible && journal != null) {
-        JournalDetailDatePicker(
+        JournalDayPickerDialog(
             initialDay = journal.day,
+            entryDays = state.allJournals.mapTo(mutableSetOf()) { it.day },
+            ownDay = journal.day,
+            tags = JournalDayPickerTags(
+                dialog = TestTags.Detail.DATE_PICKER,
+                calendar = TestTags.Detail.DATE_PICKER_CALENDAR,
+                confirm = TestTags.Detail.DATE_PICKER_CONFIRM,
+                cancel = TestTags.Detail.DATE_PICKER_CANCEL,
+            ),
             onConfirm = { day ->
                 isDatePickerVisible = false
                 actions.onChangeDay(day)
@@ -944,40 +952,6 @@ private fun JournalKeywordSheetContent(
 }
 
 // ---- Date picker ----
-
-@Composable
-private fun JournalDetailDatePicker(initialDay: LocalDate, onConfirm: (LocalDate) -> Unit, onDismiss: () -> Unit) {
-    val todayMillis = LocalDate.now().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-    val pickerState = rememberDatePickerState(
-        initialSelectedDateMillis = initialDay.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
-        selectableDates = object : SelectableDates {
-            // Entries can only be written for past days.
-            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis <= todayMillis
-            override fun isSelectableYear(year: Int) = year <= LocalDate.now().year
-        },
-    )
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        // The dialog is its own window, so the resource-id flag is set again here.
-        modifier = Modifier
-            .testTag(TestTags.Detail.DATE_PICKER)
-            .semantics { testTagsAsResourceId = true },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    val millis = pickerState.selectedDateMillis ?: return@TextButton onDismiss()
-                    onConfirm(JavaInstant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate())
-                },
-                modifier = Modifier.testTag(TestTags.Detail.DATE_PICKER_CONFIRM),
-            ) { Text("확인") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.testTag(TestTags.Detail.DATE_PICKER_CANCEL)) { Text("취소") }
-        },
-    ) {
-        DatePicker(state = pickerState, modifier = Modifier.testTag(TestTags.Detail.DATE_PICKER_CALENDAR))
-    }
-}
 
 // ---- Preview ----
 

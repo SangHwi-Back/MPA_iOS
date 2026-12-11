@@ -103,28 +103,38 @@ fun JournalEditorScreen(
         }
     }
 
-    // A journal already written on this day opens in edit mode.
-    LaunchedEffect(Unit) {
-        viewModel.journal(on = day)?.let { existing ->
-            journal = existing
-            title = existing.title
-            body = existing.body
-            prompt = existing.prompt ?: prompt
-            mode = JournalEditorMode.EDIT
-        }
+    /** Shows [existing] in edit mode. */
+    fun open(existing: Journal) {
+        journal = existing
+        day = existing.day
+        title = existing.title
+        body = existing.body
+        prompt = existing.prompt ?: prompt
+        draftKeywords = null
+        mode = JournalEditorMode.EDIT
     }
 
-    /** Copies the edits into [journal] and stores it. */
-    fun save() {
+    // A journal already written on this day opens in edit mode.
+    LaunchedEffect(Unit) {
+        viewModel.journal(on = day)?.let(::open)
+    }
+
+    /** Copies the edits into [journal] and stores it. Returns false when nothing was stored. */
+    fun save(): Boolean {
         journal = journal.copy(day = day, title = title, body = body, prompt = prompt)
         when (mode) {
-            JournalEditorMode.WRITE -> viewModel.saveNew(journal)
+            JournalEditorMode.WRITE -> viewModel.saveNew(journal)?.let { existing ->
+                // One entry per day (Part A 6): the new text is not stored; the entry of that day opens instead.
+                open(existing)
+                return false
+            }
             JournalEditorMode.EDIT -> {
                 journal = journal.copy(editedAt = Clock.System.now())
                 draftKeywords?.let { journal = journal.withKeywords(it) }
                 viewModel.save(journal)
             }
         }
+        return true
     }
 
     Column(
@@ -138,8 +148,7 @@ fun JournalEditorScreen(
             doneEnabled = !isEmpty,
             onClose = ::requestClose,
             onDone = {
-                save()
-                onClose()
+                if (save()) onClose()
             },
         )
 
@@ -207,8 +216,16 @@ fun JournalEditorScreen(
     }
 
     if (showDatePicker) {
-        EditorDatePickerDialog(
-            initialDate = day,
+        JournalDayPickerDialog(
+            initialDay = day,
+            entryDays = viewModel.entryDays(),
+            ownDay = journal.day.takeIf { mode == JournalEditorMode.EDIT },
+            tags = JournalDayPickerTags(
+                dialog = TestTags.Editor.DATE_PICKER,
+                calendar = TestTags.Editor.DATE_PICKER_CALENDAR,
+                confirm = TestTags.Editor.DATE_PICKER_CONFIRM,
+                cancel = TestTags.Editor.DATE_PICKER_CANCEL,
+            ),
             onConfirm = { picked ->
                 day = picked
                 showDatePicker = false
@@ -485,60 +502,6 @@ private fun EditorBottomToolbar(
                 color = MPAColor.BRAND_ON_CONTAINER.color(),
             )
         }
-    }
-}
-
-// ── Date picker dialog ───────────────────────────────────────────────
-@Composable
-private fun EditorDatePickerDialog(
-    initialDate: LocalDate,
-    onConfirm: (LocalDate) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val state = rememberDatePickerState(
-        initialSelectedDateMillis = initialDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
-    )
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        // Dialogs are separate windows, so the app root's testTagsAsResourceId does not reach them.
-        modifier = Modifier
-            .testTag(TestTags.Editor.DATE_PICKER)
-            .semantics { testTagsAsResourceId = true },
-        confirmButton = {
-            TextButton(modifier = Modifier.testTag(TestTags.Editor.DATE_PICKER_CONFIRM), onClick = {
-                state.selectedDateMillis?.let { millis ->
-                    onConfirm(JavaInstant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate())
-                } ?: onDismiss()
-            }) {
-                Text("확인", color = MPAColor.BRAND_PRIMARY.color())
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.testTag(TestTags.Editor.DATE_PICKER_CANCEL)) {
-                Text("취소", color = MPAColor.TEXT_SECONDARY.color())
-            }
-        },
-        colors = DatePickerDefaults.colors(
-            containerColor = MPAColor.SURFACE.color(),
-            titleContentColor = MPAColor.TEXT_SECONDARY.color(),
-            headlineContentColor = MPAColor.TEXT_PRIMARY.color(),
-            selectedDayContainerColor = MPAColor.BRAND_PRIMARY.color(),
-            selectedDayContentColor = MPAColor.BRAND_ON_PRIMARY.color(),
-            todayDateBorderColor = MPAColor.BRAND_PRIMARY.color(),
-            todayContentColor = MPAColor.BRAND_PRIMARY.color(),
-        ),
-    ) {
-        DatePicker(
-            state = state,
-            modifier = Modifier.testTag(TestTags.Editor.DATE_PICKER_CALENDAR),
-            colors = DatePickerDefaults.colors(
-                containerColor = MPAColor.SURFACE.color(),
-                selectedDayContainerColor = MPAColor.BRAND_PRIMARY.color(),
-                selectedDayContentColor = MPAColor.BRAND_ON_PRIMARY.color(),
-                todayDateBorderColor = MPAColor.BRAND_PRIMARY.color(),
-                todayContentColor = MPAColor.BRAND_PRIMARY.color(),
-            ),
-        )
     }
 }
 

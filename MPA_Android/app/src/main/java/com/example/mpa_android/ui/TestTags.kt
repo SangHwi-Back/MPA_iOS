@@ -197,6 +197,13 @@ object TestTags {
         const val DATE_PICKER_CALENDAR = "editor.datePicker.calendar"
         const val DATE_PICKER_CANCEL = "editor.datePicker.cancel"
         const val DATE_PICKER_CONFIRM = "editor.datePicker.confirm"
+        // Shared day picker (JournalDayPickerScreen) — also used by detail's "날짜 변경".
+        // Month, prev, next and day are Android only: UICalendarView draws these itself.
+        const val DATE_PICKER_MONTH = "editor.datePicker.month"
+        const val DATE_PICKER_PREV = "editor.datePicker.prev"
+        const val DATE_PICKER_NEXT = "editor.datePicker.next"
+        fun datePickerDay(date: LocalDate) = "editor.datePicker.day.$date"
+        const val DATE_PICKER_HINT = "editor.datePicker.hint"
     }
 
     // Settings › 설정 목록

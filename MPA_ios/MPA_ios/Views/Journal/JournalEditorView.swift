@@ -14,7 +14,6 @@ struct JournalEditorView: View {
     private var onClose: () -> Void
     
     @State private var day: Date
-    @State private var pendingDate: Date
     @State private var title: String = ""
     @State private var bodyText: String = ""
     @State private var prompt: String?
@@ -34,7 +33,6 @@ struct JournalEditorView: View {
         self.onClose = onClose
         let startDay = Calendar.current.startOfDay(for: initialDate ?? .now)
         _day = State(initialValue: startDay)
-        _pendingDate = State(initialValue: startDay)
         _prompt = State(initialValue: initialPrompt)
         _journal = State(initialValue: Journal(day: startDay, prompt: initialPrompt))
     }
@@ -99,15 +97,8 @@ struct JournalEditorView: View {
         .onAppear {
             // A journal already written on this day opens in edit mode.
             if let existing = journalViewModel.journal(on: day) {
-                journal = existing
-                title = existing.title
-                bodyText = existing.body
-                prompt = existing.prompt ?? prompt
-                mode = .edit
+                openExsiting(existing)
             }
-        }
-        .sheet(isPresented: $showDatePicker) {
-            datePickerSheet
         }
         .interactiveDismissDisabled(hasUnsavedChanges)
         .navigationBarBackButtonHidden(hasUnsavedChanges)
@@ -152,8 +143,7 @@ struct JournalEditorView: View {
 
     private var doneButton: some View {
         Button {
-            save()
-            onClose()
+            if save() { onClose() }
         } label: {
             Text("완료")
                 .font(.subheadline.weight(.semibold))
@@ -167,15 +157,20 @@ struct JournalEditorView: View {
         .accessibilityIdentifier(AccessibilityID.Editor.done)
     }
     
-    /// Copies the edits into `journal` and stores it.
-    private func save() {
+    /// Copies the edits into `journal` and stores it. Returns false when nothing was stored.
+    @discardableResult
+    private func save() -> Bool {
         journal.day = day
         journal.title = title
         journal.body = bodyText
         journal.prompt = prompt
         switch mode {
         case .write:
-            journalViewModel.saveNew(journal)
+            if let existing = journalViewModel.saveNew(journal) {
+                // One entry per day (Part A 6): the new text is not stored; the entry of that day opens instead.
+                openExsiting(existing)
+                return false
+            }
         case .edit:
             journal.editedAt = .now
             if let draftKeywords {
@@ -183,6 +178,18 @@ struct JournalEditorView: View {
             }
             journalViewModel.save(journal)
         }
+        return true
+    }
+
+    /// Shows `existing` in edit mode.
+    private func openExsiting(_ existing: Journal) {
+        journal = existing
+        day = existing.day
+        title = existing.title
+        bodyText = existing.body
+        prompt = existing.prompt ?? prompt
+        draftKeywords = nil
+        mode = .edit
     }
 
     /// Extracts keywords from the text as it is now. Stored only when the entry is saved.
@@ -201,7 +208,6 @@ struct JournalEditorView: View {
     
     private var dateField: some View {
         Button {
-            pendingDate = day
             showDatePicker = true
         } label: {
             HStack(spacing: 4) {
@@ -214,6 +220,9 @@ struct JournalEditorView: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(AccessibilityID.Editor.date)
+        .popover(isPresented: $showDatePicker) {
+            datePicker
+        }
     }
     
     private func formattedDate(_ date: Date) -> String {
@@ -371,33 +380,25 @@ struct JournalEditorView: View {
         .accessibilityIdentifier(AccessibilityID.Editor.toolbar)
     }
     
-    // MARK: - Date picker sheet
-    
-    private var datePickerSheet: some View {
-        NavigationStack {
-            DatePicker("날짜 선택", selection: $pendingDate, displayedComponents: .date)
-                .datePickerStyle(.graphical)
-                .tint(Color.BRAND_PRIMARY)
-                .accessibilityIdentifier(AccessibilityID.Editor.datePickerCalendar)
-                .padding()
-                .navigationTitle("날짜 선택")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("취소") { showDatePicker = false }
-                            .accessibilityIdentifier(AccessibilityID.Editor.datePickerCancel)
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("확인") {
-                            day = Calendar.current.startOfDay(for: pendingDate)
-                            showDatePicker = false
-                        }
-                        .accessibilityIdentifier(AccessibilityID.Editor.datePickerConfirm)
-                    }
-                }
+    // MARK: - Date picker (Part C 3.10)
+
+    /// Picking a day applies it at once and closes the popover. Days with another entry cannot be picked.
+    private var datePicker: some View {
+        JournalDayPickerView(
+            selection: day,
+            today: journalViewModel.today,
+            entryDays: journalViewModel.entryDays,
+            ownDay: mode == .edit ? journal.day : nil
+        ) { picked in
+            day = Calendar.current.startOfDay(for: picked)
+            showDatePicker = false
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(AccessibilityID.Editor.datePickerCalendar)
+        .padding(0)
+        .presentationCompactAdaptation(.popover)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityID.Editor.datePicker)
-        .presentationDetents([.medium])
     }
 }
 
