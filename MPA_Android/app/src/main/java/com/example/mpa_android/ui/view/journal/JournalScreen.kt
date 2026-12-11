@@ -20,6 +20,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -206,7 +207,7 @@ private fun JournalContent(
     val snackbarHostState = remember { SnackbarHostState() }
     var isSearchExpanded by remember { mutableStateOf(initialSearchQuery.isNotEmpty()) }
     var query by remember { mutableStateOf(initialSearchQuery) }
-    var selectedDate by remember { mutableStateOf(initialSelectedDate) }
+    var selectedDate by rememberSaveable { mutableStateOf(initialSelectedDate) }
     var displayedMonth by remember { mutableStateOf(YearMonth.from(initialSelectedDate)) }
     val isEmpty = journals.isEmpty()
     // Phone portrait: the FAB writes today's entry, so it hides while the calendar shows another day.
